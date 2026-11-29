@@ -1,0 +1,53 @@
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  assemble_context_pack,
+  render_context_pack_markdown,
+} from '../src/controllers/context_controller.js';
+import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
+
+describe('fchain_004: Assemble self-contained worker context pack', () => {
+  it('slices target chain, participating components, upstream capabilities, and mapped paths while excluding unrelated nodes', () => {
+    const repo_root = resolve(process.cwd());
+    const pack = assemble_context_pack(repo_root, 'fchain_004');
+
+    expect(pack.target.id).toBe('fchain_004');
+    const component_ids = pack.related_components.map((c) => c.id);
+    expect(component_ids).toContain('pcomp_006');
+    expect(component_ids).toContain('lcomp_005');
+    expect(component_ids).not.toContain('pcomp_008');
+    expect(component_ids).not.toContain('lcomp_007');
+
+    const upstream_ids = pack.upstream.map((u) => u.id);
+    expect(upstream_ids).toContain('sc_004');
+    expect(upstream_ids).toContain('oc_004');
+    expect(upstream_ids).not.toContain('sc_008');
+    expect(upstream_ids).not.toContain('oc_006');
+
+    expect(pack.code_paths).toContain('src/controllers/context_controller.ts');
+    expect(pack.test_paths).toEqual(['tests/fchain_004_context_pack.test.ts']);
+  });
+
+  it('produces deterministic JSON and Markdown outputs across concurrent requests', async () => {
+    const repo_root = resolve(process.cwd());
+    const pack_a = assemble_context_pack(repo_root, 'fchain_004');
+    const pack_b = assemble_context_pack(repo_root, 'fchain_004');
+
+    expect(JSON.stringify(pack_a)).toBe(JSON.stringify(pack_b));
+    expect(render_context_pack_markdown(pack_a)).toBe(render_context_pack_markdown(pack_b));
+
+    const [mcp_json, mcp_md] = await Promise.all([
+      Promise.resolve(
+        execute_mcp_tool('specloom_context', { dir: repo_root, id: 'fchain_004', format: 'json' }),
+      ),
+      Promise.resolve(
+        execute_mcp_tool('specloom_context', { dir: repo_root, id: 'fchain_004', format: 'md' }),
+      ),
+    ]);
+
+    expect(mcp_json.is_error).toBe(false);
+    expect(mcp_md.is_error).toBe(false);
+    expect(mcp_md.text).toContain('# Context Pack: fchain_004');
+    expect(mcp_md.text).toContain('src/controllers/context_controller.ts');
+  });
+});

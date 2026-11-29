@@ -1,70 +1,149 @@
-# SpecLoom Quickstart: The Hybrid Workflow
+# SpecLoom 2.0 Quickstart Guide
 
-This guide is for developers and AI agents who want to set up SpecLoom quickly to enforce the Spec-Driven Development (SDD) process using the Hybrid Workflow paradigm.
+Follow this guide to initialize SpecLoom, validate specifications, connect an AI agent via MCP, or adopt SpecLoom incrementally on an existing codebase.
 
-## Prerequisites
+## 1. Prerequisites
 
-* Node.js v20+
-* Git
-
-## 1. Installation
-
-Run the following command to install the CLI tool globally:
+Ensure Node.js `>=20.0.0` is installed:
 
 ```bash
-npm install -g specloom
+node -v
 ```
 
-## 2. Initialization (Genesis Mode)
+You can run SpecLoom without installing via `npx specloom`, or install it locally (`npm install -D specloom`) or globally (`npm install -g specloom`).
 
-Initialize the repository with a command.
+---
+
+## 2. Greenfield Walkthrough
+
+### Step 1: Initialize the Workspace
+
+Run `init` inside your project root:
 
 ```bash
-loom init
+npx specloom init
 ```
-This creates the `.spec/` directory structure containing the system requirements, foundational context, and core protocols.
 
-## 3. The Hybrid Workflow (Human-AI Collaboration)
+This creates:
+* `.specloom/01_operational_capabilities/` through `05_functional_chains/`
+* `schemas/*.schema.json` (JSON Schema Draft 2020-12 definitions)
+* `skills/*/SKILL.md` (portable phase and orchestrator agent instructions)
 
-SpecLoom works best when an AI agent handles the heavy lifting via MCP Tools while humans make strategic decisions, reviews at Anchor Points.
+### Step 2: Author Phase 1 (`oc_001`) and Check It
 
-### For Humans: Asynchronous Workflow
+Create `.specloom/01_operational_capabilities/oc_001_user_onboarding.md` following `skills/operational_capabilities/SKILL.md`:
 
-1. **Initiation:** Human runs `/load` to load the current state of the environment into the chat.
-2. **Product Definition:** Product Owner uses `/vision` and Analyst uses `/req`. AI drafts the required `UR` and `FR` artifacts.
-3. **Handshake 1:** Human runs `/handshake` to review the drafts and agree on the Product Anchor.
-4. **Architecture:** Developer runs `/arch`. AI drafts logical/physical components, functional chains, and API contracts based on the approved requirements.
-5. **Handshake 2:** Human runs `/handshake` to agree on the Architecture Anchor.
-6. **Execution:** PO reprioritizes the backlog using `/prioritize`. Developers run `/impl` to get the next coding task.
+```markdown
+---
+id: oc_001
+type: operational_capability
+title: Onboard New Workspace Members Safely
+status: draft
+agreed_hash: null
+operational_actors:
+  - team_admin
+  - new_member
+operational_activities:
+  - invite_member
+  - accept_invitation
+---
 
-Notice that you do not need to run MCP commands (like `/vision` or `/arch`) manually; the AI agent will get all needed protocols from the task context.
+## Mission & Context
+Team admins need a controlled way to grant new members workspace access.
 
-## 4. MCP Integration (For AI Agents)
+## Operational Outcome
+New members join the workspace with verified access in one step.
 
-To use SpecLoom as a "Brain" for your AI agent (Cursor, Windsurf, Cline), you must attach the MCP server to your local workspace.
+## Operational Scenarios
+1. Team admin sends an invitation to a new member.
+2. New member accepts the invitation and accesses the workspace.
 
-### Standard Configuration
+## Mission Acceptance Checks
+- [ ] A team admin can invite a member by role.
+- [ ] The invited member gains access after accepting.
+- [ ] Expired invitations reject safely.
 
-Add the following to your agent's configuration file:
+## Operational Constraints & Risks
+- Unverified invitations create unauthorized access risks.
+```
+
+Validate your workspace:
+
+```bash
+npx specloom check
+```
+
+Example output:
+
+```text
+SpecLoom Check: PASS (1 artifacts)
+  Errors: 0
+  Draft (un-handshaked): 1
+  Drift (modified): 0
+  Coverage gaps (advisory): 1
+
+Advisory Coverage Gaps:
+  - [uncovered_operational_capability] oc_001 has no realizing system_capability yet
+```
+
+### Step 3: Handshake Agreed Phases
+
+After reviewing and refining Phase 1 with stakeholders, lock the baseline:
+
+```bash
+npx specloom handshake --phase 01_operational_capabilities
+```
+
+Repeat the same Propose → Check → Handshake loop through System Capabilities (`02_system_capabilities`), Logical Architecture (`03_logical_architecture`), Physical Architecture (`04_physical_architecture`), and Functional Chains (`05_functional_chains`).
+
+### Step 4: Slice Context & Export Reports
+
+During implementation, pull only the relevant slice for an agent or worker:
+
+```bash
+npx specloom context fchain_001 --format md
+```
+
+Before CI merge or stakeholder review, run strict validation and export a consolidated Markdown report:
+
+```bash
+npx specloom check --strict
+npx specloom export --out docs/specloom_report.md
+```
+
+---
+
+## 3. Brownfield Walkthrough (Existing Codebase)
+
+You do not need to document an entire legacy repository upfront. Target only the active module you plan to change:
+
+```bash
+npx specloom onboard src/billing tests/billing.test.ts --name billing
+```
+
+This scans only `src/billing` and `tests/billing.test.ts` and generates a linked 5-phase draft slice (`oc_001` through `fchain_001`) pre-populated with your discovered `code_paths` and `test_paths` without editing any source code.
+
+Refine the generated Markdown files, check validity (`npx specloom check`), and handshake (`npx specloom handshake --all`) before making code changes.
+
+---
+
+## 4. Connect an AI Agent via MCP
+
+Register `specloom-mcp` in your MCP client config:
 
 ```json
 {
   "mcpServers": {
     "specloom": {
       "command": "npx",
-      "args": [
-        "-y",
-        "--package",
-        "specloom",
-        "loom-server"
-      ]
+      "args": ["-y", "specloom-mcp", "--dir", "/path/to/your/repo"]
     }
   }
 }
 ```
 
-## 5. Troubleshooting
+Test the server locally with the official MCP Inspector:
 
-* **Orphans?** Run `loom validate` to find missing links.
-* **Locked?** Run `loom status` to see who holds the lock.
-* **What's Next?** If stuck, run `/load` via MCP to have the AI suggest the next immediate action based on the state machine.
+```bash
+npx @modelcontextprotocol/inspector npx -y specloom-mcp --dir /path/to/your/repo
+```

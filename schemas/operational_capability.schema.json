@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "operational_capability",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "title",
+    "status",
+    "operational_actors",
+    "operational_activities"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^oc_[0-9]{3}$",
+      "description": "Unique operational capability identifier in snake_case (e.g., oc_001)."
+    },
+    "type": {
+      "const": "operational_capability"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "description": "Human-readable capability title."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "agreed", "modified"],
+      "default": "draft"
+    },
+    "agreed_hash": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "SHA-256 hash recorded at human handshake; null while draft."
+    },
+    "operational_actors": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "Real-world human roles or external agents participating in this capability."
+    },
+    "operational_activities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "Key real-world activities performed by actors to achieve this capability."
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    }
+  }
+}

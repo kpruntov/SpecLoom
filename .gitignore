@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# SpecLoom
+.gemini/
+**/.spec/graph.db
+.specloom/.cache/
+demo/
+.npmrc
+*.tgz
+.spec/.lock
+.spec/data/04_system/test_fr_array.json

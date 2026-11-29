@@ -1,0 +1,253 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { onboard_target_slice } from '../controllers/brownfield_controller.js';
+import {
+  assemble_context_pack,
+  render_context_pack_markdown,
+} from '../controllers/context_controller.js';
+import { compute_coverage_gaps, compute_impact } from '../controllers/graph_controller.js';
+import {
+  compute_readiness_rollup,
+  export_stakeholder_report,
+} from '../controllers/report_controller.js';
+import {
+  handshake_artifacts,
+  init_workspace,
+  upgrade_workspace,
+  validate_workspace,
+} from '../controllers/validation_controller.js';
+import { resolve_package_root } from '../storage/workspace_store.js';
+
+function read_package_version(): string {
+  try {
+    const pkg_path = join(resolve_package_root(), 'package.json');
+    const pkg = JSON.parse(readFileSync(pkg_path, 'utf8')) as { version?: string };
+    return pkg.version ?? '6.0.0';
+  } catch {
+    return '6.0.0';
+  }
+}
+
+export const mcp_tool_definitions = [
+  {
+    name: 'specloom_init',
+    description: 'Scaffold .specloom/ phase directories, schemas, and portable skills',
+    inputSchema: {
+      type: 'object',
+      properties: { dir: { type: 'string' } },
+    },
+  },
+  {
+    name: 'specloom_status',
+    description: 'Return phase handshake counts, drift IDs, and verification readiness rollup',
+    inputSchema: {
+      type: 'object',
+      properties: { dir: { type: 'string' } },
+    },
+  },
+  {
+    name: 'specloom_check',
+    description: 'Validate schemas, references, sequence connectivity, and coverage gaps',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        strict: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'specloom_context',
+    description: 'Assemble a minimal, self-contained context_pack for a target artifact ID',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        id: { type: 'string' },
+        format: { type: 'string', enum: ['json', 'md'] },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'specloom_impact',
+    description: 'Compute upstream and downstream blast radius for an artifact ID',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        id: { type: 'string' },
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'specloom_handshake',
+    description: 'Record SHA-256 handshake hashes on draft or modified artifacts',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        id: { type: 'string' },
+        phase: { type: 'string' },
+        all: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'specloom_export',
+    description: 'Compile consolidated stakeholder Markdown and acceptance report',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        out: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'specloom_onboard',
+    description: 'Scaffold an incremental specification slice for targeted existing code paths',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        dir: { type: 'string' },
+        paths: { type: 'array', items: { type: 'string' } },
+        name: { type: 'string' },
+      },
+      required: ['paths', 'name'],
+    },
+  },
+  {
+    name: 'specloom_upgrade',
+    description: 'Refresh bundled schemas and portable skills without touching .specloom/ specs',
+    inputSchema: {
+      type: 'object',
+      properties: { dir: { type: 'string' } },
+    },
+  },
+];
+
+/**
+ * Executes a stateless SpecLoom MCP tool call against the target workspace directory.
+ */
+export function execute_mcp_tool(
+  tool_name: string,
+  args: Record<string, unknown> = {},
+  default_dir: string = process.cwd(),
+): { text: string; is_error: boolean } {
+  const workspace_root = typeof args.dir === 'string' && args.dir ? resolve(args.dir) : default_dir;
+
+  try {
+    if (tool_name === 'specloom_init') {
+      const result = init_workspace(workspace_root);
+      return { text: JSON.stringify(result, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_upgrade') {
+      const result = upgrade_workspace(workspace_root);
+      return { text: JSON.stringify(result, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_check') {
+      const coverage_gaps = compute_coverage_gaps(workspace_root);
+      const report = validate_workspace(workspace_root, {
+        strict: args.strict === true,
+        coverage_gaps,
+      });
+      return { text: JSON.stringify(report, null, 2), is_error: !report.ok };
+    }
+    if (tool_name === 'specloom_status') {
+      const coverage_gaps = compute_coverage_gaps(workspace_root);
+      const report = validate_workspace(workspace_root, { coverage_gaps });
+      const rollup = compute_readiness_rollup(workspace_root);
+      return { text: JSON.stringify({ report, rollup }, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_context') {
+      const id = String(args.id ?? '');
+      if (!id) throw new Error('Missing required parameter "id"');
+      const pack = assemble_context_pack(workspace_root, id);
+      const text =
+        args.format === 'md' ? render_context_pack_markdown(pack) : JSON.stringify(pack, null, 2);
+      return { text, is_error: false };
+    }
+    if (tool_name === 'specloom_impact') {
+      const id = String(args.id ?? '');
+      if (!id) throw new Error('Missing required parameter "id"');
+      const impact = compute_impact(workspace_root, id);
+      return { text: JSON.stringify(impact, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_handshake') {
+      const result = handshake_artifacts(workspace_root, {
+        id: typeof args.id === 'string' ? args.id : undefined,
+        phase: typeof args.phase === 'string' ? args.phase : undefined,
+        all: args.all === true,
+      });
+      return { text: JSON.stringify(result, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_export') {
+      const out_path = typeof args.out === 'string' ? args.out : undefined;
+      const result = export_stakeholder_report(workspace_root, out_path);
+      return { text: JSON.stringify(result, null, 2), is_error: false };
+    }
+    if (tool_name === 'specloom_onboard') {
+      const paths = Array.isArray(args.paths) ? args.paths.map(String) : [];
+      const slice_name = String(args.name ?? '');
+      if (paths.length === 0 || !slice_name) {
+        throw new Error('Parameters "paths" and "name" are required');
+      }
+      const result = onboard_target_slice(workspace_root, paths, slice_name);
+      return { text: JSON.stringify(result, null, 2), is_error: false };
+    }
+    throw new Error(`Unknown tool: ${tool_name}`);
+  } catch (error) {
+    return {
+      text: error instanceof Error ? error.message : String(error),
+      is_error: true,
+    };
+  }
+}
+
+/**
+ * Starts the stateless stdio MCP server for SpecLoom 2.0.
+ */
+export async function start_mcp_server(default_dir: string = process.cwd()): Promise<void> {
+  const server = new Server(
+    { name: 'specloom-mcp', version: read_package_version() },
+    { capabilities: { tools: {} } },
+  );
+
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: mcp_tool_definitions,
+  }));
+
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const tool_args = (request.params.arguments ?? {}) as Record<string, unknown>;
+    const outcome = execute_mcp_tool(request.params.name, tool_args, default_dir);
+    return {
+      content: [{ type: 'text', text: outcome.text }],
+      isError: outcome.is_error,
+    };
+  });
+
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}
+
+function is_main_module(): boolean {
+  if (!process.argv[1]) return false;
+  return resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+}
+
+if (is_main_module()) {
+  const dir_idx = process.argv.indexOf('--dir');
+  const default_dir =
+    dir_idx !== -1 && process.argv[dir_idx + 1] ? resolve(process.argv[dir_idx + 1]) : process.cwd();
+  start_mcp_server(default_dir).catch((err: unknown) => {
+    console.error('Fatal MCP error:', err);
+    process.exit(1);
+  });
+}
