@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -466,5 +475,45 @@ sequenceDiagram
     expect(bad_codes.has('schema_validation_failed')).toBe(true);
     expect(bad_codes.has('empty_sequence_diagram')).toBe(true);
     expect(bad_codes.has('unknown_sequence_participant')).toBe(true);
+  });
+
+  it('executes CLI and MCP entrypoints when invoked through symlinked npm bin shims', () => {
+    const bin_dir = make_temp_dir();
+    const repo_root = resolve(process.cwd());
+    const pkg = JSON.parse(readFileSync(join(repo_root, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+
+    const cli_dist = join(repo_root, 'dist/interfaces/cli.js');
+    const cli_symlink = join(bin_dir, 'loom');
+    symlinkSync(cli_dist, cli_symlink);
+
+    const cli_out = execFileSync(process.execPath, [cli_symlink, '--version'], {
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    expect(cli_out.trim()).toBe(pkg.version);
+
+    const mcp_dist = join(repo_root, 'dist/interfaces/mcp_server.js');
+    const mcp_symlink = join(bin_dir, 'loom-server');
+    symlinkSync(mcp_dist, mcp_symlink);
+
+    const init_request = `${JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'symlink_test', version: '1.0.0' },
+      },
+    })}\n`;
+
+    const mcp_out = execFileSync(process.execPath, [mcp_symlink], {
+      input: init_request,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    expect(mcp_out).toContain('specloom-mcp');
   });
 });

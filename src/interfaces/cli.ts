@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { onboard_target_slice } from '../controllers/brownfield_controller.js';
@@ -175,9 +175,11 @@ export function create_cli_program(): Command {
 
 function is_main_module(): boolean {
   if (!process.argv[1]) return false;
-  const invoked = resolve(process.argv[1]);
-  const self = resolve(fileURLToPath(import.meta.url));
-  return invoked === self || dirname(invoked) === dirname(self);
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+  }
 }
 
 if (is_main_module()) {
