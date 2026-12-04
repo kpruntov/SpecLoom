@@ -1,14 +1,25 @@
-import { type context_pack, type parsed_artifact } from '../domain/types.js';
+import {
+  type context_pack,
+  type parsed_artifact,
+  type referencing_chain_context,
+} from '../domain/types.js';
 import { build_trace_graph } from './graph_controller.js';
 
 /**
  * Extracts a minimal, self-contained, read-only `context_pack` centered on a target artifact ID.
  */
-export function assemble_context_pack(workspace_root: string, target_id: string): context_pack {
+export function assemble_context_pack(
+  workspace_root: string,
+  target_id: string,
+  options: { slice?: string } = {},
+): context_pack {
   const graph = build_trace_graph(workspace_root);
   const target = graph.artifact_by_id[target_id];
   if (!target) {
     throw new Error(`Artifact "${target_id}" not found in specification workspace`);
+  }
+  if (options.slice && target.type !== 'physical_component') {
+    throw new Error('--slice is only supported when targeting a physical_component');
   }
 
   const upstream_ids = new Set<string>();
@@ -66,10 +77,46 @@ export function assemble_context_pack(workspace_root: string, target_id: string)
     for (const mp of graph.optional_mentions_by_id[item.id] ?? []) mention_set.add(mp);
   }
 
+  const referencing_chains: referencing_chain_context[] = [];
+  if (target.type === 'physical_component') {
+    let matched_chains = Object.values(graph.artifact_by_id)
+      .filter(
+        (artifact) =>
+          artifact.type === 'functional_chain' &&
+          (artifact.frontmatter.physical_components ?? []).includes(target_id),
+      )
+      .sort((a, b) => a.id.localeCompare(b.id));
+
+    if (options.slice) {
+      const sliced = matched_chains.find((chain) => chain.id === options.slice);
+      if (!sliced) {
+        throw new Error(
+          `Slice "${options.slice}" is not a functional_chain referencing "${target_id}"`,
+        );
+      }
+      matched_chains = [sliced];
+    }
+
+    for (const chain of matched_chains) {
+      const chain_tests = [...(chain.frontmatter.test_paths ?? [])];
+      for (const tp of chain_tests) {
+        test_path_set.add(tp);
+      }
+      referencing_chains.push({
+        id: chain.id,
+        title: chain.title,
+        refinement_stage: chain.frontmatter.refinement_stage ?? 'logical_draft',
+        test_paths: chain_tests,
+        verification_criteria: [...(chain.checklists['## Verification Criteria'] ?? [])],
+      });
+    }
+  }
+
   return {
     target,
     upstream,
     related_components,
+    referencing_chains,
     code_paths: [...code_path_set].sort(),
     test_paths: [...test_path_set].sort(),
     optional_code_mentions: [...mention_set].sort(),
@@ -117,6 +164,20 @@ export function render_context_pack_markdown(pack: context_pack): string {
       }
     }
     lines.push('');
+  }
+
+  if (pack.referencing_chains.length > 0) {
+    lines.push('## Referencing Functional Chains & Verification Criteria');
+    for (const chain of pack.referencing_chains) {
+      lines.push(`### ${chain.id} — ${chain.title} (\`${chain.refinement_stage}\`)`);
+      lines.push(
+        `- Test Paths: ${chain.test_paths.length > 0 ? chain.test_paths.join(', ') : 'none'}`,
+      );
+      for (const item of chain.verification_criteria) {
+        lines.push(`- [${item.checked ? 'x' : ' '}] ${item.text}`);
+      }
+      lines.push('');
+    }
   }
 
   lines.push('## Mapped Code & Test Paths');

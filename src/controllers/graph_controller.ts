@@ -2,6 +2,7 @@ import {
   type coverage_gap,
   type impact_report,
   type parsed_artifact,
+  type stale_child_entry,
   type trace_graph,
 } from '../domain/types.js';
 import { path_exists, scan_optional_spec_mentions } from '../storage/workspace_store.js';
@@ -143,6 +144,19 @@ export function compute_impact(workspace_root: string, target_id: string): impac
 }
 
 /**
+ * Returns true when an operational capability's activities are all covered by external realizations.
+ */
+export function is_oc_fully_external(artifact: parsed_artifact): boolean {
+  if (artifact.type !== 'operational_capability') return false;
+  const activities = artifact.frontmatter.operational_activities ?? [];
+  if (activities.length === 0) return false;
+  const realized_activities = new Set(
+    (artifact.frontmatter.external_realizations ?? []).map((item) => item.activity),
+  );
+  return activities.every((activity) => realized_activities.has(activity));
+}
+
+/**
  * Evaluates advisory coverage gaps across the five Arcadia layers without mutating files.
  */
 export function compute_coverage_gaps(workspace_root: string): coverage_gap[] {
@@ -157,7 +171,11 @@ export function compute_coverage_gaps(workspace_root: string): coverage_gap[] {
       child_ids.map((cid) => graph.artifact_by_id[cid]?.type).filter(Boolean),
     );
 
-    if (artifact.type === 'operational_capability' && !child_types.has('system_capability')) {
+    if (
+      artifact.type === 'operational_capability' &&
+      !child_types.has('system_capability') &&
+      !is_oc_fully_external(artifact)
+    ) {
       gaps.push({
         artifact_id: artifact.id,
         artifact_type: artifact.type,
@@ -212,7 +230,7 @@ export function compute_coverage_gaps(workspace_root: string): coverage_gap[] {
             code: 'missing_chain_test_paths',
             message: `${artifact.id} is ${stage} but defines no test_paths`,
           });
-        } else {
+        } else if (stage === 'verified') {
           for (const test_path of tests) {
             if (!path_exists(workspace_root, test_path)) {
               gaps.push({
@@ -229,4 +247,40 @@ export function compute_coverage_gaps(workspace_root: string): coverage_gap[] {
   }
 
   return gaps;
+}
+
+/**
+ * Finds `agreed` downstream children whose upstream parents are currently `modified`.
+ */
+export function compute_stale_children(workspace_root: string): stale_child_entry[] {
+  const graph = build_trace_graph(workspace_root);
+  const modified_parents_by_child = new Map<string, Set<string>>();
+
+  for (const parent of Object.values(graph.artifact_by_id)) {
+    if (parent.effective_status !== 'modified') continue;
+    const downstream_ids = collect_transitive(parent.id, graph.children_of);
+    for (const child_id of downstream_ids) {
+      const child = graph.artifact_by_id[child_id];
+      if (!child || child.effective_status !== 'agreed') continue;
+      let parents = modified_parents_by_child.get(child_id);
+      if (!parents) {
+        parents = new Set<string>();
+        modified_parents_by_child.set(child_id, parents);
+      }
+      parents.add(parent.id);
+    }
+  }
+
+  const stale_children: stale_child_entry[] = [];
+  for (const [child_id, parents] of modified_parents_by_child.entries()) {
+    const child = graph.artifact_by_id[child_id];
+    stale_children.push({
+      id: child.id,
+      type: child.type,
+      title: child.title,
+      modified_parents: [...parents].sort(),
+    });
+  }
+
+  return stale_children.sort((a, b) => a.id.localeCompare(b.id));
 }

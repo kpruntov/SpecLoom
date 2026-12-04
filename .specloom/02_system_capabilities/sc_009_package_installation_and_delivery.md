@@ -3,7 +3,7 @@ id: sc_009
 type: system_capability
 title: Install, Deliver, and Upgrade SpecLoom Cleanly Across Environments
 status: agreed
-agreed_hash: e48f1729644fcd98d7c37c09a4c21cfb404736f0f85ecadbe75ec7242f93e516
+agreed_hash: 44d4310343d051a2835c9866c8a4c7d796baf5c7672dbbb3e7d8997981fcd00c
 realizes:
   - oc_004
   - oc_001
@@ -40,6 +40,7 @@ Provides zero-friction installation, `npx` execution, clean package distribution
 
 ## Business Rules & Constraints
 - Distributed as a pure Node.js ESM package on the `6.0.0` major semver release line so existing package consumers experience clear upgrade continuity.
+- CLI help, README, and docs use unified `SpecLoom` branding matching the `6.x` package version without conflicting `"2.0"` labels, and document working portable MCP commands (`npx -y -p specloom specloom-mcp --dir <path>` and global `specloom-mcp`).
 - Published distribution tarballs include only runtime executables, schemas, and portable skills—excluding archived legacy directories (`specloom_v1/`), test fixtures, and internal repository specifications.
 - Package installation and execution must succeed across Linux, macOS, and Windows without requiring C/C++ compilers or native binary rebuilds.
 
@@ -47,4 +48,4 @@ Provides zero-friction installation, `npx` execution, clean package distribution
 - [ ] Running via `npx` or installing via `npm` succeeds across Linux, macOS, and Windows with zero native compilation steps.
 - [ ] Packed npm tarball contains only runtime deliverables, schemas, and portable skills while excluding archived legacy folders and repository-local specs.
 - [ ] Running `upgrade` inside a workspace updates bundled schemas and skills non-destructively while preserving all user specification files in `.specloom/`.
-- [ ] Package metadata follows the `6.0.0` semver release line cleanly for existing npm package users.
+- [ ] Package metadata, CLI help, and README follow the `6.x` `SpecLoom` branding consistently and document working `npx -y -p specloom specloom-mcp` invocation.

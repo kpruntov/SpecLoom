@@ -4,7 +4,9 @@ import {
   type impact_report,
   type init_result,
   type onboard_result,
+  type open_decision_record,
   type readiness_rollup,
+  type stale_child_entry,
   type upgrade_result,
   type validation_report,
 } from '../domain/types.js';
@@ -33,6 +35,10 @@ export function format_validation_report(report: validation_report): string {
   lines.push(`  Draft (un-handshaked): ${report.draft_ids.length}`);
   lines.push(`  Drift (modified): ${report.drift_ids.length}`);
   lines.push(`  Coverage gaps (advisory): ${report.coverage_gaps.length}`);
+  lines.push(`  Advisories: ${report.advisories.length}`);
+  if (report.lint_warnings.length > 0) {
+    lines.push(`  Lint warnings (advisory): ${report.lint_warnings.length}`);
+  }
 
   if (report.errors.length > 0) {
     lines.push('');
@@ -56,13 +62,56 @@ export function format_validation_report(report: validation_report): string {
       lines.push(`  - [${gap.code}] ${gap.message}`);
     }
   }
+  if (report.advisories.length > 0) {
+    lines.push('');
+    lines.push('Architectural Advisories:');
+    for (const adv of report.advisories) {
+      lines.push(`  - [${adv.code}] ${adv.file}: ${adv.message}`);
+    }
+  }
+  if (report.lint_warnings.length > 0) {
+    lines.push('');
+    lines.push('Advisory Lint Warnings:');
+    for (const warn of report.lint_warnings) {
+      lines.push(`  - [${warn.code}] ${warn.file}: ${warn.message}`);
+    }
+  }
   return lines.join('\n');
+}
+
+function format_grouped_open_decisions(open_decisions: open_decision_record[]): string[] {
+  const lines: string[] = [];
+  if (open_decisions.length === 0) {
+    lines.push('Open Decisions: none');
+    return lines;
+  }
+  lines.push(`Open Decisions (${open_decisions.length}, grouped by owner):`);
+  const by_owner = new Map<string, open_decision_record[]>();
+  for (const dec of open_decisions) {
+    const group = by_owner.get(dec.owner) ?? [];
+    group.push(dec);
+    by_owner.set(dec.owner, group);
+  }
+  for (const [owner, items] of [...by_owner.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    lines.push(`  [${owner}]`);
+    for (const item of items) {
+      lines.push(`    - ${item.artifact_id} (${item.id}): ${item.text}`);
+    }
+  }
+  return lines;
 }
 
 export function format_status_summary(
   report: validation_report,
   rollup: readiness_rollup,
+  stale_children: stale_child_entry[] = [],
+  open_decisions: open_decision_record[] = [],
+  options: { decisions_only?: boolean } = {},
 ): string {
+  if (options.decisions_only) {
+    return format_grouped_open_decisions(open_decisions).join('\n');
+  }
+
   const lines: string[] = [];
   lines.push(`SpecLoom Status (${report.artifact_count} artifacts)`);
   lines.push('');
@@ -75,9 +124,38 @@ export function format_status_summary(
   lines.push('');
   lines.push('Verification Readiness:');
   for (const oc of rollup.operational_capabilities) {
-    lines.push(
-      `  - ${oc.id} (${oc.status}): ${oc.ready_chain_count}/${oc.total_chain_count} chains ready | ${oc.title}`,
-    );
+    if (oc.external_only) {
+      lines.push(
+        `  - ${oc.id} (${oc.status}): external_only (realized externally) | ${oc.title}`,
+      );
+    } else {
+      lines.push(
+        `  - ${oc.id} (${oc.status}): ${oc.ready_chain_count}/${oc.total_chain_count} chains with test files | ${oc.title}`,
+      );
+    }
+  }
+  const chains_with_missing_tests = rollup.functional_chains.filter(
+    (fc) => fc.missing_test_paths.length > 0,
+  );
+  if (chains_with_missing_tests.length > 0) {
+    lines.push('');
+    lines.push('Missing Test Files:');
+    for (const fc of chains_with_missing_tests) {
+      lines.push(`  - ${fc.id} (${fc.refinement_stage}): ${fc.missing_test_paths.join(', ')}`);
+    }
+  }
+  if (stale_children.length > 0) {
+    lines.push('');
+    lines.push('Stale Agreed Children (modified upstream parent):');
+    for (const child of stale_children) {
+      lines.push(
+        `  - ${child.id} (${child.type}): modified parents [${child.modified_parents.join(', ')}] | ${child.title}`,
+      );
+    }
+  }
+  if (open_decisions.length > 0) {
+    lines.push('');
+    lines.push(...format_grouped_open_decisions(open_decisions));
   }
   if (report.errors.length > 0 || report.drift_ids.length > 0) {
     lines.push('');
@@ -100,17 +178,40 @@ export function format_impact_report(impact: impact_report): string {
 }
 
 export function format_handshake_result(result: handshake_result): string {
-  const lines = [
-    `Handshake complete: updated=${result.updated_ids.length}, already_agreed=${result.skipped_ids.length}`,
-  ];
+  const header = result.dry_run
+    ? `Handshake dry-run: would_update=${result.updated_ids.length}, already_agreed=${result.skipped_ids.length}`
+    : `Handshake complete: updated=${result.updated_ids.length}, already_agreed=${result.skipped_ids.length}`;
+  const lines = [header];
+  const suffix = result.dry_run ? ' (dry-run)' : '';
   for (const item of result.artifacts) {
-    lines.push(`  - ${item.id} (${item.file}) -> ${item.agreed_hash.slice(0, 12)}...`);
+    lines.push(`  - ${item.id} (${item.file}) -> ${item.agreed_hash.slice(0, 12)}...${suffix}`);
   }
   return lines.join('\n');
 }
 
 export function format_export_result(result: export_result): string {
-  return `Exported stakeholder report to ${result.out_path} (${result.rollup.operational_capabilities.length} operational capabilities)`;
+  if (result.format === 'md') {
+    return `Exported stakeholder report to ${result.out_path} (${result.rollup.operational_capabilities.length} operational capabilities)`;
+  }
+  const lines = [`Exported SpecLoom overview (format=${result.format}):`];
+  if (result.markdown !== undefined) {
+    lines.push(`  Markdown: ${result.out_path}`);
+  }
+  if (result.html_path) {
+    lines.push(`  HTML: ${result.html_path}`);
+  }
+  if (result.vendor_path) {
+    lines.push(`  Vendor: ${result.vendor_path}`);
+  }
+  if (result.json_path) {
+    lines.push(`  JSON: ${result.json_path}`);
+  }
+  if (result.stats) {
+    lines.push(
+      `  Graph: ${result.stats.artifacts} artifacts, ${result.stats.errors} errors, ${result.stats.warnings} warnings, ${result.stats.gaps} gaps`,
+    );
+  }
+  return lines.join('\n');
 }
 
 export function format_onboard_result(result: onboard_result): string {

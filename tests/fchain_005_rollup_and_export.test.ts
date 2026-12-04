@@ -1,13 +1,21 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { compute_coverage_gaps } from '../src/controllers/graph_controller.js';
 import {
+  collect_open_decisions,
   compute_readiness_rollup,
   export_stakeholder_report,
 } from '../src/controllers/report_controller.js';
-import { init_workspace } from '../src/controllers/validation_controller.js';
+import {
+  handshake_artifacts,
+  init_workspace,
+  validate_workspace,
+} from '../src/controllers/validation_controller.js';
+import { build_visualization_graph } from '../src/controllers/viz_graph_builder.js';
+import { format_status_summary } from '../src/interfaces/formatters.js';
+import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
 
 const temp_dirs: string[] = [];
 
@@ -54,14 +62,84 @@ describe('fchain_005: Roll up chain verification and export stakeholder document
     expect(res_b.markdown).toBe(text_b);
     expect(text_a).toBe(text_b);
     expect(text_a).toContain('## Mission Acceptance Summary');
+    expect(text_a).toContain('Chains With Test Files');
     expect(text_a).toContain('## 1. Operational Capabilities (6)');
     expect(text_a).toContain('## 5. Functional Chains (6)');
     expect(text_a).toContain('```mermaid');
   });
 
-  it('surfaces missing test_paths on physical_refined chains as readiness warnings', () => {
+  it('surfaces missing test_paths in status without spamming check for physical_refined, and flags verified chains in check', () => {
     const root = make_temp_dir();
     init_workspace(root);
+
+    writeFileSync(
+      join(root, '.specloom/01_operational_capabilities/oc_001_goal.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: Goal Capability
+status: draft
+agreed_hash: null
+operational_actors:
+  - developer
+operational_activities:
+  - ship_feature
+---
+
+## Mission & Context
+Context.
+
+## Operational Outcome
+Outcome.
+
+## Operational Scenarios
+1. Ship feature.
+
+## Mission Acceptance Checks
+- [ ] Check A.
+- [ ] Check B.
+- [ ] Check C.
+
+## Operational Constraints & Risks
+Constraints.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/02_system_capabilities/sc_001_sys.md'),
+      `---
+id: sc_001
+type: system_capability
+title: Sys Capability
+status: draft
+agreed_hash: null
+realizes:
+  - oc_001
+system_actors:
+  - developer
+system_functions:
+  - do_sys
+quality_attributes:
+  - reliability
+constraints:
+  - none
+---
+
+## System Purpose & Boundary
+Purpose.
+
+## External Interactions
+- Developer runs command.
+
+## Business Rules & Constraints
+- Reliable.
+
+## System Acceptance Criteria
+- [ ] Criterion one.
+`,
+      'utf8',
+    );
 
     writeFileSync(
       join(root, '.specloom/03_logical_architecture/lcomp_001_core.md'),
@@ -72,6 +150,8 @@ title: Core Logic
 status: draft
 agreed_hash: null
 component_role: controller
+realizes:
+  - sc_001
 logical_functions:
   - do_work
 logical_interfaces:
@@ -93,15 +173,16 @@ Cohesion.
       'utf8',
     );
 
-    writeFileSync(
-      join(root, '.specloom/05_functional_chains/fchain_001_missing_test.md'),
-      `---
+    const chain_path = join(root, '.specloom/05_functional_chains/fchain_001_missing_test.md');
+    const make_chain = (stage: 'physical_refined' | 'verified') => `---
 id: fchain_001
 type: functional_chain
 title: Missing Test Flow
 status: draft
 agreed_hash: null
-refinement_stage: physical_refined
+refinement_stage: ${stage}
+realizes:
+  - sc_001
 logical_components:
   - lcomp_001
 test_paths:
@@ -116,15 +197,351 @@ Sequence.
 
 ## Verification Criteria
 - [ ] Criterion one.
-`,
-      'utf8',
-    );
+`;
+
+    writeFileSync(chain_path, make_chain('physical_refined'), 'utf8');
 
     const rollup = compute_readiness_rollup(root);
     expect(rollup.functional_chains[0].ready).toBe(false);
     expect(rollup.functional_chains[0].missing_test_paths).toEqual(['tests/does_not_exist.test.ts']);
 
+    const gaps_refined = compute_coverage_gaps(root);
+    expect(gaps_refined.some((g) => g.code === 'missing_test_file')).toBe(false);
+
+    const report_refined = validate_workspace(root, { coverage_gaps: gaps_refined });
+    const status_text = format_status_summary(report_refined, rollup);
+    expect(status_text).toContain('0/1 chains with test files');
+    expect(status_text).toContain('Missing Test Files:');
+    expect(status_text).toContain('fchain_001 (physical_refined): tests/does_not_exist.test.ts');
+
+    writeFileSync(chain_path, make_chain('verified'), 'utf8');
+    const gaps_verified = compute_coverage_gaps(root);
+    expect(gaps_verified.some((g) => g.code === 'missing_test_file')).toBe(true);
+  });
+
+  it('tracks external_realizations on OCs and groups structured open_decisions by owner', () => {
+    const root = make_temp_dir();
+    init_workspace(root);
+
+    writeFileSync(
+      join(root, '.specloom/01_operational_capabilities/oc_001_external.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: External Partner Capability
+status: draft
+agreed_hash: null
+operational_actors:
+  - business_partner
+operational_activities:
+  - declare_purpose
+external_realizations:
+  - activity: declare_purpose
+    actor: holocron_service
+open_decisions:
+  - id: query_protocol
+    owner: holocron_team
+    text: Confirm gRPC vs REST query protocol for purpose lookup.
+---
+
+## Mission & Context
+Context.
+
+## Operational Outcome
+Outcome.
+
+## Operational Scenarios
+1. Partner declares purpose externally.
+
+## Mission Acceptance Checks
+- [ ] Check A.
+- [ ] Check B.
+- [ ] Check C.
+
+## Operational Constraints & Risks
+Constraints.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/02_system_capabilities/sc_001_local.md'),
+      `---
+id: sc_001
+type: system_capability
+title: Local Processing
+status: draft
+agreed_hash: null
+system_actors:
+  - operator
+system_functions:
+  - process_event
+open_decisions:
+  - id: supplier_rule
+    owner: platform_team
+    text: Decide supplier path validation rule.
+  - id: auth_scope
+    owner: holocron_team
+    text: Confirm token audience claim.
+---
+
+## System Purpose & Boundary
+Purpose.
+
+## External Interactions
+- Operator submits event.
+
+## Business Rules & Constraints
+- Deterministic validation.
+
+## System Acceptance Criteria
+- [ ] Criterion one.
+- [ ] Criterion two.
+- [ ] Criterion three.
+`,
+      'utf8',
+    );
+
     const gaps = compute_coverage_gaps(root);
-    expect(gaps.some((g) => g.code === 'missing_test_file')).toBe(true);
+    expect(gaps.some((g) => g.code === 'uncovered_operational_capability')).toBe(false);
+
+    const report = validate_workspace(root, { coverage_gaps: gaps });
+    expect(report.errors).toEqual([]);
+
+    const rollup = compute_readiness_rollup(root);
+    expect(rollup.operational_capabilities[0].external_only).toBe(true);
+    expect(rollup.operational_capabilities[0].external_realizations).toEqual([
+      { activity: 'declare_purpose', actor: 'holocron_service' },
+    ]);
+
+    const decisions = collect_open_decisions(root);
+    expect(decisions).toHaveLength(3);
+    expect(decisions.map((d) => d.owner)).toEqual(['holocron_team', 'holocron_team', 'platform_team']);
+
+    const full_status = format_status_summary(report, rollup, [], decisions);
+    expect(full_status).toContain('oc_001 (draft): external_only (realized externally)');
+    expect(full_status).toContain('Open Decisions (3, grouped by owner):');
+
+    const decisions_only_text = format_status_summary(report, rollup, [], decisions, {
+      decisions_only: true,
+    });
+    expect(decisions_only_text).toContain('[holocron_team]');
+    expect(decisions_only_text).toContain('[platform_team]');
+    expect(decisions_only_text).not.toContain('Phases:');
+
+    const mcp_status = execute_mcp_tool('specloom_status', { dir: root });
+    expect(mcp_status.is_error).toBe(false);
+    expect(JSON.parse(mcp_status.text).open_decisions).toEqual(decisions);
+  });
+
+  it('builds live visualization graph and exports offline HTML, JSON, and all formats cleanly', () => {
+    const repo_root = resolve(process.cwd());
+    const live_graph = build_visualization_graph(repo_root);
+    expect(live_graph.phases).toHaveLength(5);
+    expect(live_graph.nodes).toHaveLength(37);
+    expect(live_graph.stats.errors).toBe(0);
+    expect(live_graph.edges.length).toBeGreaterThan(0);
+
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    cpSync(join(repo_root, 'schemas'), join(temp_ws, 'schemas'), { recursive: true });
+    cpSync(join(repo_root, 'skills'), join(temp_ws, 'skills'), { recursive: true });
+    cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
+    cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
+
+    // HTML export writes page + sibling offline vendor assets
+    const html_res = export_stakeholder_report(temp_ws, { format: 'html' });
+    expect(html_res.format).toBe('html');
+    expect(html_res.html_path).toBe(join(temp_ws, 'docs', 'specloom_overview.html'));
+    expect(existsSync(html_res.html_path!)).toBe(true);
+    const html_text = readFileSync(html_res.html_path!, 'utf8');
+    expect(html_text).not.toContain('__GRAPH_JSON__');
+    expect(html_text).toContain('specloom export --format html');
+    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'marked.umd.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'mermaid.min.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'LICENSE-marked'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'LICENSE-mermaid'))).toBe(true);
+
+    // JSON export omits raw body fields
+    const json_res = export_stakeholder_report(temp_ws, { format: 'json' });
+    expect(json_res.format).toBe('json');
+    expect(json_res.json_path).toBe(join(temp_ws, 'docs', 'specloom_graph.json'));
+    const json_obj = JSON.parse(readFileSync(json_res.json_path!, 'utf8')) as {
+      nodes: { body?: string }[];
+    };
+    expect(json_obj.nodes).toHaveLength(37);
+    expect(json_obj.nodes.every((n) => n.body === undefined)).toBe(true);
+
+    // "all" format with directory --out writes md, html, vendor, and json in one folder
+    const all_res = export_stakeholder_report(temp_ws, { format: 'all', out: 'out_dir' });
+    expect(all_res.format).toBe('all');
+    expect(existsSync(join(temp_ws, 'out_dir', 'specloom_report.md'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'out_dir', 'specloom_overview.html'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'out_dir', 'specloom_graph.json'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'out_dir', 'vendor', 'mermaid.min.js'))).toBe(true);
+
+    // MCP specloom_export handles html format and rejects invalid formats
+    const mcp_html = execute_mcp_tool('specloom_export', {
+      dir: temp_ws,
+      format: 'html',
+      out: 'mcp_out/overview.html',
+    });
+    expect(mcp_html.is_error).toBe(false);
+    expect(existsSync(join(temp_ws, 'mcp_out', 'overview.html'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'mcp_out', 'vendor', 'marked.umd.js'))).toBe(true);
+
+    const mcp_bad = execute_mcp_tool('specloom_export', { dir: temp_ws, format: 'pdf' });
+    expect(mcp_bad.is_error).toBe(true);
+
+    // Live BCE error, open_decisions, and staleChildren surface in build_visualization_graph
+    const viz_ws = make_temp_dir();
+    init_workspace(viz_ws);
+    const oc_path = join(viz_ws, '.specloom/01_operational_capabilities/oc_001_viz.md');
+    const sc_path = join(viz_ws, '.specloom/02_system_capabilities/sc_001_viz.md');
+    writeFileSync(
+      oc_path,
+      `---
+id: oc_001
+type: operational_capability
+title: Viz Mission
+status: draft
+agreed_hash: null
+operational_actors:
+  - operator
+operational_activities:
+  - view_graph
+open_decisions:
+  - id: theme_choice
+    owner: ui_team
+    text: Confirm default theme tokens.
+---
+
+## Mission & Context
+Context.
+
+## Operational Outcome
+Outcome.
+
+## Operational Scenarios
+1. Operator opens overview.
+
+## Mission Acceptance Checks
+- [ ] Check A.
+- [ ] Check B.
+- [ ] Check C.
+
+## Operational Constraints & Risks
+Constraints.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      sc_path,
+      `---
+id: sc_001
+type: system_capability
+title: Viz System
+status: draft
+agreed_hash: null
+realizes:
+  - oc_001
+system_actors:
+  - operator
+system_functions:
+  - export_viz
+---
+
+## System Purpose & Boundary
+Purpose.
+
+## External Interactions
+- Operator runs export.
+
+## Business Rules & Constraints
+- Offline assets.
+
+## System Acceptance Criteria
+- [ ] Check A.
+- [ ] Check B.
+- [ ] Check C.
+`,
+      'utf8',
+    );
+    handshake_artifacts(viz_ws, { all: true });
+    // Modify parent oc_001 to make agreed sc_001 stale
+    writeFileSync(oc_path, readFileSync(oc_path, 'utf8').replace('Context.', 'Updated context.'), 'utf8');
+
+    writeFileSync(
+      join(viz_ws, '.specloom/03_logical_architecture/lcomp_001_store.md'),
+      `---
+id: lcomp_001
+type: logical_component
+title: Store
+status: draft
+agreed_hash: null
+component_role: storage
+realizes:
+  - sc_001
+logical_functions:
+  - read_data
+logical_interfaces:
+  - store_port
+---
+
+## Logical Responsibility & Boundary
+Boundary.
+
+## Allocated Logical Functions
+Functions.
+
+## Logical Exchanges & Domain Concepts
+Exchanges.
+
+## Design Rationale & Cohesion
+Cohesion.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      join(viz_ws, '.specloom/05_functional_chains/fchain_001_bad_bce.md'),
+      `---
+id: fchain_001
+type: functional_chain
+title: Bad BCE Flow
+status: draft
+agreed_hash: null
+refinement_stage: logical_draft
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+---
+
+## Flow Objective & Trigger
+Objective.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    participant operator
+    participant lcomp_001
+    operator->>lcomp_001: read_data
+\`\`\`
+
+## Verification Criteria
+- [ ] Criterion A.
+- [ ] Criterion B.
+- [ ] Criterion C.
+`,
+      'utf8',
+    );
+
+    const defect_graph = build_visualization_graph(viz_ws);
+    expect(defect_graph.issues.some((i) => i.code === 'bce_connectivity_violation')).toBe(true);
+    expect(defect_graph.openDecisions.some((d) => d.text.includes('[theme_choice] (ui_team)'))).toBe(
+      true,
+    );
+    expect(defect_graph.staleChildren.map((s) => s.id)).toEqual(['sc_001']);
   });
 });

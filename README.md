@@ -1,4 +1,4 @@
-# SpecLoom 2.0
+# SpecLoom
 
 SpecLoom is an MBSE/Arcadia specification, traceability, and context-pack engine for human engineers and AI coding agents.
 
@@ -54,9 +54,10 @@ npx specloom check
 # 4. Lock agreed artifacts with SHA-256 handshakes
 npx specloom handshake --phase 01_operational_capabilities
 
-# 5. Inspect phase readiness and export stakeholder Markdown
+# 5. Inspect phase readiness and export stakeholder Markdown or offline HTML
 npx specloom status
 npx specloom export --out docs/specloom_report.md
+npx specloom export --format html
 ```
 
 ### Existing Codebase (Brownfield Incremental Slice)
@@ -84,6 +85,8 @@ Add this configuration to your MCP client settings:
       "command": "npx",
       "args": [
         "-y",
+        "-p",
+        "specloom",
         "specloom-mcp",
         "--dir",
         "/absolute/path/to/your/project"
@@ -93,10 +96,12 @@ Add this configuration to your MCP client settings:
 }
 ```
 
+Or install globally (`npm install -g specloom`) and use `"command": "specloom-mcp"` (verify with `which specloom-mcp` instead of hardcoding machine-specific `nvm` paths).
+
 Test the MCP server interactively with the MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector npx -y specloom-mcp --dir /absolute/path/to/your/project
+npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absolute/path/to/your/project
 ```
 
 ---
@@ -106,22 +111,22 @@ npx @modelcontextprotocol/inspector npx -y specloom-mcp --dir /absolute/path/to/
 | CLI Command (`specloom` / `loom`) | MCP Tool (`specloom-mcp`) | Purpose |
 | :--- | :--- | :--- |
 | `init` | `specloom_init` | Scaffold `.specloom/`, `schemas/`, and `skills/` idempotently |
-| `status` | `specloom_status` | Show handshake counts, drift, and mission readiness rollup |
-| `check [--strict]` | `specloom_check` | Validate schemas, one-way refs, sequence rules, and coverage |
-| `context <id> [--format json\|md]` | `specloom_context` | Assemble a minimal, read-only `context_pack` for an agent |
+| `status [--decisions]` | `specloom_status` | Show handshake counts, drift, stale children, open decisions, and readiness |
+| `check [--strict] [--lint]` | `specloom_check` | Validate schemas, one-way refs, dual-level sequences, and optional STE/glossary lint |
+| `context <id> [--format json\|md] [--slice <fchain_id>]` | `specloom_context` | Assemble a minimal, read-only `context_pack` for an agent |
 | `impact <id>` | `specloom_impact` | Compute upstream/downstream blast radius and mapped files |
-| `handshake [--id \| --phase \| --all]` | `specloom_handshake` | Lock agreed artifacts with canonical SHA-256 hashes |
-| `export [--out <path>]` | `specloom_export` | Generate consolidated Markdown and acceptance reports |
+| `handshake [--id \| --phase \| --all] [--dry-run] [--yes]` | `specloom_handshake` | Lock agreed artifacts with canonical SHA-256 hashes |
+| `export [--format md\|html\|json\|all] [--out <path>] [--json-out <path>]` | `specloom_export` | Export Markdown report, offline interactive HTML overview, or resolved graph JSON |
 | `onboard <paths...> --name <slug>` | `specloom_onboard` | Seed an incremental slice from existing source/test paths |
 | `upgrade` | `specloom_upgrade` | Refresh bundled `schemas/` and `skills/` without touching `.specloom/` |
 
 ---
 
-## What Changed in SpecLoom 2.0 (v6.0.0) & Why
+## What Changed in SpecLoom v6 & Why
 
-SpecLoom 2.0 (`v6.0.0` on npm) keeps the core V-Model and MBSE/Arcadia discipline while removing friction that slowed down humans and modern coding agents in `v5.x`:
+SpecLoom (`v6.x` on npm) keeps the core V-Model and MBSE/Arcadia discipline while removing friction that slowed down humans and modern coding agents in `v5.x`:
 
-| Area | Previous SpecLoom (`v5.x`) | SpecLoom 2.0 (`v6.0.0`) | Why It Changed |
+| Area | Previous SpecLoom (`v5.x`) | SpecLoom (`v6.x`) | Why It Changed |
 | :--- | :--- | :--- | :--- |
 | **Artifact Model** | 21+ JSON types (`CTX`, `STK`, `UR`, `FR`, `BR`, `NFR`, `CON`, `API`, `DATA`, `TASK`, `SCN`, etc.) | **5 Arcadia phases** (`oc`, `sc`, `lcomp`, `pcomp`, `fchain`) | Cuts bookkeeping overhead while aligning directly with MBSE/Arcadia boundaries. |
 | **File Format** | Raw `.json` files requiring a separate doc renderer | **Markdown + YAML frontmatter** | Clean Git diffs, direct human reading, and zero JSON multiline escaping errors. |
@@ -131,6 +136,43 @@ SpecLoom 2.0 (`v6.0.0` on npm) keeps the core V-Model and MBSE/Arcadia disciplin
 | **Model Steering** | 19 MCP tools + 16 monolithic MCP prompts | **9 stateless CLI/MCP tools** + portable `SKILL.md` skills | Works across any AI harness without prompt lock-in or context dilution. |
 
 *(Backwards-compatible `loom` and `loom-server` binary aliases remain available alongside `specloom` and `specloom-mcp`.)*
+
+---
+
+## What's New in v6.1.0
+
+* **Interactive Offline HTML & Graph JSON Export:** `specloom export --format html|json|all` (default remains `md`) generates an interactive 5-phase capability map, coverage/exchange/actor matrices, open decisions view, live resolution report, and Markdown + Mermaid reader with bundled offline `vendor/` assets (`marked` and `mermaid`).
+* **Dual-Level Sequences & Effective `pcomp` Roles:** `check` now validates **every** `sequenceDiagram` block in a `functional_chain` (supporting `%% level: logical` and `%% level: physical` together), derives effective BCE roles for each `pcomp_*` from its `realizes` `lcomp_*` list, and emits non-blocking architectural advisories for refinement alignment, sequence request names vs. `logical_functions`/`interfaces`, and `exchanges_with` symmetry.
+* **Safer Handshakes:** `handshake` adds `--dry-run`, interactive confirmation when matching multiple artifacts (`-y`/`--yes` for scripts), and exact `--phase` matching (`oc`, `sc`, `lcomp`, `pcomp`, `fchain`, artifact type, or phase directory) documented in `--help`.
+* **Stale Children, Open Decisions & External OCs:** `status` highlights `agreed` downstream children whose upstream parent is `modified`, surfaces structured `open_decisions` grouped by owner (`status --decisions`), and recognizes `external_realizations` on `oc_*` (`external_only`, suppressing false `uncovered_operational_capability` gaps).
+* **Module Context Packs & `--slice`:** `context pcomp_XXX` now attaches `test_paths` and `## Verification Criteria` from referencing functional chains, with `--slice <fchain_id>` to focus on one vertical slice.
+* **Advisory STE & Glossary Lint:** `check --lint` adds non-blocking checks for checklist counts (`3–5`), sentence length (`<= 25` words), and optional `.specloom/terms.yaml` (`banned` / `preferred` terms).
+* **Honest Readiness & Reduced Noise:** Status/export rollups report `"chains with test files"`, and `check` emits `missing_test_file` only once a chain reaches `refinement_stage: verified`.
+* **Portable MCP Config:** Fixed the MCP setup snippet to `npx -y -p specloom specloom-mcp --dir <path>` and added global `specloom-mcp` guidance.
+
+### Migrating from v6.0.x to v6.1.0
+
+Existing `v6.0.x` `.specloom/` specifications remain **100% compatible** with zero required rewrites, and `specloom export` still defaults to Markdown (`md`):
+
+1. **Update the package:**
+   ```bash
+   npm install -g specloom@latest   # or npm install --save-dev specloom@latest
+   ```
+2. **Refresh bundled schemas & skills:** Run `specloom upgrade` in each repository so `schemas/*.schema.json` (adding optional `open_decisions` and `external_realizations`) and `skills/*/SKILL.md` are updated without touching `.specloom/`.
+3. **Update automated scripts (if applicable):**
+   - Replace any partial substring `--phase` values (e.g., `--phase operational`) with exact values (`oc`, `operational_capability`, or `01_operational_capabilities`).
+   - Add `--yes` to non-interactive TTY scripts calling `handshake` on multiple artifacts (or preview safely first with `--dry-run`).
+4. **Fix MCP client configuration:** Update any `.vscode/mcp.json` or editor config using `"args": ["-y", "specloom-mcp", ...]` to:
+   ```json
+   "args": ["-y", "-p", "specloom", "specloom-mcp", "--dir", "/absolute/path/to/your/project"]
+   ```
+   *(Or use `"command": "specloom-mcp"` after a global install; verify with `which specloom-mcp`.)*
+5. **Run checks & try the new overview:**
+   ```bash
+   specloom check          # review any new non-blocking architectural advisories
+   specloom check --lint   # optional STE & .specloom/terms.yaml glossary check
+   specloom export --format html
+   ```
 
 ---
 

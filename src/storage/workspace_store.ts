@@ -7,6 +7,7 @@ const skipped_walk_dirs = new Set([
   '.git',
   'node_modules',
   'dist',
+  'vendor',
   '.specloom',
   'specloom_v1',
 ]);

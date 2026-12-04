@@ -23,6 +23,7 @@ Logical Architecture decomposes agreed `system_capability` artifacts into cohesi
   - `## Logical Exchanges & Domain Concepts` — Interfaces exposed/consumed and core domain data exchanged.
   - `## Design Rationale & Cohesion` — Why these functions belong together and how coupling is minimized.
 - **One-Way Soft Links:** Point up to `sc_XXX` via `realizes`. Never edit parent `sc_*` files to add reverse links.
+- **Symmetric Exchanges:** Keep `exchanges_with` symmetric across communicating `lcomp_*` pairs and align them with logical functional chain interactions.
 - **Tech-Agnostic Guardrail:** Do NOT name specific npm packages, frameworks, CLI libraries, or concrete storage engines here.
 
 ## 3. Execution Procedure (Propose -> Optional Draft Chains -> Handshake)

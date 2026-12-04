@@ -25,9 +25,12 @@ Functional Chains capture the end-to-end chronological execution across componen
   - **Interfaces** may interact ONLY with **Actors** and **Controllers** (`component_role: controller`).
   - **Controllers** may interact ONLY with themselves (other Controllers), **Interfaces**, and **Storages** (`component_role: storage`).
   - **Storages** may interact ONLY with **Controllers**.
-- **Stage Guardrails:**
+  - **Effective Physical Roles:** A `pcomp_*`'s effective BCE roles are the union of `component_role` values of all `lcomp_*` in its `realizes` (falling back to its own `component_role` only when `realizes` is empty). An edge is legal if any pair of roles from source and destination satisfies BCE connectivity.
+- **Stage & Dual-Sequence Guardrails:**
   - `logical_draft` in Phase 3 is **optional**; when used, keep participants at the logical level (`lcomp_*`) and omit `physical_components` / `test_paths` until Phase 5.
   - `physical_refined` in Phase 5 is **mandatory**; bind `physical_components` and `test_paths` so each chain serves directly as a self-contained implementation and verification slice.
+  - A `physical_refined` or `verified` chain can keep **both** a logical sequence (`%% level: logical` as the first line inside `sequenceDiagram`) and a physical sequence (`%% level: physical`) together in `## End-to-End Sequence` so logical intent and module mapping stay traceable side by side. Single-block physical sequences remain valid for simple flows. Never mix `lcomp_*` and `pcomp_*` inside the same `sequenceDiagram` block.
+  - **Advisory Alignment:** Cross-component `->>` request labels should match a `logical_function` on the receiving `lcomp_*` or an `interface` on the receiving `pcomp_*`. When both logical and physical blocks exist, logical edges should map inside one module or to a corresponding physical edge, and `exchanges_with` declarations should stay symmetric.
 
 ## 3. Minimal Example
 

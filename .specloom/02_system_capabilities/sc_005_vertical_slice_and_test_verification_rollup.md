@@ -3,7 +3,7 @@ id: sc_005
 type: system_capability
 title: Track Functional Chain Refinement and Roll Up Test Verification Readiness
 status: agreed
-agreed_hash: 605b69a21eec32d980048164346d50d2c6f56c474cb5c2c3bef5e12881bbeece
+agreed_hash: 12fc4bd7866f3f63a7fe8e01c57d855603475503754958842e960b90b5b64e24
 realizes:
   - oc_003
   - oc_001
@@ -40,8 +40,13 @@ Supports two-stage maturation of `functional_chain` vertical slices (drafted ove
 - Verification happens inside development through the repository's native test runner; there is no separate post-hoc verification phase or parallel test-script artifact type.
 - Functional chains act as the executable vertical work slices, eliminating permanent static `TASK` artifacts from the specification graph.
 - A chain is only considered verification-ready once physically refined and linked to existing automated test paths or commands.
+- Readiness rollups label file-presence counts as `"chains with test files"` to distinguish existing files from the `verified` stage, and `check` emits `missing_test_file` advisories only for `verified` chains so pre-implementation `physical_refined` chains do not flood `check` while `status` still reports missing test paths.
+- A `physical_refined` or `verified` chain may keep both a logical (`%% level: logical`) and physical (`%% level: physical`) sequence diagram together; single-sequence chains remain valid for simple flows.
+- Operational capabilities whose `operational_activities` are fully covered by `external_realizations` are flagged `external_only` in readiness rollups and excluded from `uncovered_operational_capability` gaps; structured `open_decisions` appear in `status` (grouped by owner with `--decisions`).
 
 ## System Acceptance Criteria
 - [ ] Functional chains support explicit maturation from logical draft to physical refinement without breaking validation during early architecture design.
 - [ ] Each physically refined chain maps directly to native automated test paths and verification criteria checked during development.
 - [ ] Status and acceptance summaries aggregate chain verification readiness under each parent system capability and operational capability.
+- [ ] Status and export rollups display `"chains with test files"` wording, and `check` emits `missing_test_file` advisories only for `verified` chains.
+- [ ] Operational capabilities fully covered by `external_realizations` suppress `uncovered_operational_capability` and appear as `external_only` in readiness rollups, and `status` surfaces structured `open_decisions` grouped by owner.

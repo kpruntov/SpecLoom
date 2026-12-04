@@ -3,7 +3,7 @@ id: sc_001
 type: system_capability
 title: Initialize Workspace and Validate Markdown-YAML Arcadia Artifacts
 status: agreed
-agreed_hash: 4f0aed6544a9f67ea939bee231267d0dab096f8f7e5612d55a9fb11d32c20e8e
+agreed_hash: 06a7186f22f770d5684ddaddcad94afb188502da67bdb24bc3d04aaa08c94724
 realizes:
   - oc_001
   - oc_006
@@ -15,7 +15,9 @@ system_functions:
   - initialize_specloom_workspace
   - parse_markdown_yaml_artifacts
   - validate_artifact_schemas
+  - validate_dual_level_sequences
   - report_advisory_coverage_gaps
+  - run_advisory_language_lint
 quality_attributes:
   - deterministic_validation
   - sub_100ms_local_validation
@@ -35,16 +37,20 @@ Provides deterministic workspace scaffolding and local validation for all Markdo
 
 ## External Interactions
 - Operator or AI agent initializes a workspace; the system scaffolds the five Arcadia phase folders, validation schemas, and portable phase skills idempotently without overwriting existing specification files.
-- Operator, AI agent, or CI runner runs validation; the system derives diagnostics directly from the specification files on disk and returns structured schema errors, duplicate-ID conflicts, broken reference diagnostics, and advisory coverage gaps.
+- Operator, AI agent, or CI runner runs validation; the system derives diagnostics directly from the specification files on disk, validates every Mermaid `sequenceDiagram` block (logical and physical levels), and returns structured schema errors, duplicate-ID conflicts, broken reference diagnostics, advisory coverage gaps, and architectural advisories (refinement consistency, sequence message names, `exchanges_with` symmetry).
+- Operator optionally passes `--lint` to run advisory language and `.specloom/terms.yaml` glossary checks.
 
 ## Business Rules & Constraints
 - Specification files on disk are the single source of truth; validation derives all diagnostics directly from them without requiring manual registry edits.
 - All artifacts are Git-native Markdown files with YAML frontmatter and strict `snake_case` identifiers.
-- Hard validation failures occur only on malformed YAML/schema violations, duplicate IDs, or references pointing to non-existent IDs.
-- Unlinked upstream capabilities or partial coverage emit advisory warnings by default, becoming non-zero failures only when explicit strict checking is requested in CI.
+- A physical component's effective BCE roles are the union of `component_role` values of its `realizes` logical components (falling back to its own `component_role` when `realizes` is empty); an edge is legal when any role pair satisfies BCE rules.
+- Optional `open_decisions` (`{ id, owner, text }`) is supported on `oc`, `sc`, `lcomp`, and `pcomp` schemas, and optional `external_realizations` (`{ activity, actor }`) is supported on `oc`.
+- Hard validation failures occur only on malformed YAML/schema violations, duplicate IDs, broken references, overlapping `code_paths`, cycles, or illegal BCE sequence edges.
+- Unlinked upstream capabilities emit advisory coverage gaps by default (failing only under `--strict`), while architectural advisories and `--lint` findings (criteria count outside 3–5, sentences above 25 words, `.specloom/terms.yaml` banned/preferred terms) are strictly advisory and never fail exit codes.
 
 ## System Acceptance Criteria
 - [ ] Initializing a repository creates the five Arcadia phase folders, schemas, and phase skills idempotently without destroying existing artifacts.
-- [ ] Validation rejects malformed frontmatter, duplicate IDs, and broken reference IDs with exact file-level error messages in under 100ms on typical project sizes.
-- [ ] Unlinked capabilities appear as advisory coverage gaps in default checks and fail only under explicit strict validation mode.
-- [ ] Validation results are derived deterministically from specification files on disk without requiring manual index maintenance.
+- [ ] Validation rejects malformed frontmatter, duplicate IDs, broken references, and BCE sequence violations across all `sequenceDiagram` blocks using effective `pcomp` roles.
+- [ ] Unlinked capabilities appear as advisory coverage gaps in default checks and fail only under `--strict`, while architectural advisories (refinement, message names, `exchanges_with` symmetry) remain non-blocking.
+- [ ] Running `check --lint` reports checklist counts outside 3–5, sentences exceeding 25 words, and `.specloom/terms.yaml` violations as non-blocking advisories.
+- [ ] Validation results derive deterministically from specification files on disk without manual index maintenance.

@@ -1,6 +1,6 @@
 {
   "name": "specloom",
-  "version": "6.0.1",
+  "version": "6.1.0",
   "description": "MBSE/Arcadia specification, traceability, and context-pack engine for AI coding agents",
   "type": "module",
   "engines": {
@@ -17,6 +17,7 @@
     "dist",
     "schemas",
     "skills",
+    "assets",
     "docs",
     "LICENSE",
     "README.md"

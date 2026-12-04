@@ -34,37 +34,47 @@ SpecLoom exposes identical deterministic engine operations through a CLI (`specl
 ### `specloom init`
 Scaffolds `.specloom/` (five phase folders), `schemas/`, and `skills/` inside the target directory. Never overwrites existing files.
 
-### `specloom status`
-Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase and rolls up `functional_chain` test readiness to each `operational_capability`.
+### `specloom status [--decisions]`
+Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase, lists stale `agreed` downstream children of `modified` parents, prints structured `open_decisions` grouped by owner (pass `--decisions` to show only open decisions), and rolls up `functional_chain` test-file coverage (`chains with test files`, or `external_only` when covered by `external_realizations`) to each `operational_capability`.
 
-### `specloom check [--strict]`
+### `specloom check [--strict] [--lint]`
 Parses all `.specloom/**/*.md` files and checks:
-* YAML frontmatter against `schemas/*.schema.json`
+* YAML frontmatter against `schemas/*.schema.json` (including optional `open_decisions` and `external_realizations`)
 * Required Markdown headings per artifact type
 * Duplicate artifact IDs and wrong-directory placement
 * Broken one-way references (`realizes`, `exchanges_with`, `hosts`, `depends_on`, `logical_components`, `physical_components`)
 * Disjoint `code_paths` across `physical_component` files
 * Acyclic `depends_on` graphs
-* Mermaid `sequenceDiagram` BCE connectivity and non-empty edges on `physical_refined` / `verified` chains
+* All Mermaid `sequenceDiagram` blocks (`%% level: logical` / `%% level: physical`) using effective `pcomp` BCE roles derived from `realizes` (plus non-empty edges on `physical_refined` / `verified` chains)
+* Non-blocking architectural advisories (dual-level refinement consistency, sequence request names matching `logical_functions`/`interfaces`, `exchanges_with` symmetry)
+* `missing_test_file` advisories for `verified` chains referencing nonexistent `test_paths`
+* With `--lint`: non-blocking STE sentence length (> 25 words), acceptance/verification checklist count (outside 3–5), and `.specloom/terms.yaml` (`banned` / `preferred`) glossary checks
 
 **Default vs. `--strict`:**
 * **Default (`specloom check`):** Fails (`exit 1`) only on hard errors (`errors.length > 0`). Reports coverage gaps and un-handshaked drafts as informational/advisory.
 * **Strict (`specloom check --strict`):** Fails (`exit 1`) if **any** hard error, **any** advisory coverage gap (`coverage_gaps`), **any** modified baseline (`drift_ids`), or **any** un-handshaked draft (`draft_ids`) exists. Ideal for CI release gates.
 
-### `specloom context <id> [--format json|md]`
-Assembles a minimal, read-only `context_pack` centered on `<id>` containing the target specification, participating components (`lcomp_*`/`pcomp_*`), upstream capability intent/criteria, mapped `code_paths` and `test_paths`, and optional `@spec <id>` code mentions. Defaults to `json`; pass `--format md` for concise Markdown.
+### `specloom context <id> [--format json|md] [--slice <fchain_id>]`
+Assembles a minimal, read-only `context_pack` centered on `<id>` containing the target specification, participating components (`lcomp_*`/`pcomp_*`), upstream capability intent/criteria, mapped `code_paths` and `test_paths`, and optional `@spec <id>` code mentions. When targeting a `physical_component`, also attaches `test_paths` and `## Verification Criteria` from referencing functional chains; pass `--slice <fchain_id>` to scope to a single chain. Defaults to `json`; pass `--format md` for concise Markdown.
 
 ### `specloom impact <id>`
 Builds the derived one-way dependency graph in memory and returns transitive `upstream` ancestors, `downstream` dependents, aggregated `code_paths`, `test_paths`, and optional `@spec <id>` source/test mentions.
 
-### `specloom handshake [--id <id>] [--phase <phase>] [--all]`
+### `specloom handshake [--id <id>] [--phase <phase>] [--all] [--dry-run] [-y|--yes]`
 Computes canonical SHA-256 hashes (normalizing `\r\n` to `\n` and excluding `status` and `agreed_hash` lines) and updates matching `draft` or `modified` artifacts to `status: agreed`.
 * `--id <id>`: Handshake a single artifact (e.g., `--id oc_001`).
-* `--phase <phase>`: Handshake all eligible artifacts in one phase (e.g., `--phase 02_system_capabilities` or `--phase system_capability`).
+* `--phase <phase>`: Exact phase filter (`oc`, `sc`, `lcomp`, `pcomp`, `fchain` | `operational_capability`, `system_capability`, `logical_component`, `physical_component`, `functional_chain` | `01_operational_capabilities..05_functional_chains`).
 * `--all`: Handshake all eligible artifacts across all phases.
+* `--dry-run`: Preview matching artifact IDs without writing files.
+* `-y`, `--yes`: Skip interactive confirmation when handshaking multiple artifacts on a TTY.
 
-### `specloom export [--out <path>]`
-Compiles all five Arcadia phases, handshake tables, Mermaid diagrams, and mission acceptance readiness into one Markdown report. Defaults to `docs/specloom_report.md` relative to the workspace root.
+### `specloom export [--format md|html|json|all] [--out <path>] [--json-out <path>]`
+Compiles stakeholder documentation and interactive overview artifacts from `.specloom/` and live validation/graph controllers:
+* `--format md` *(default)*: Writes consolidated Markdown covering all five Arcadia phases, handshake tables, Mermaid diagrams, and mission acceptance readiness (defaults to `docs/specloom_report.md`).
+* `--format html`: Writes an interactive offline HTML overview (defaults to `docs/specloom_overview.html`) and copies bundled MIT-licensed `marked` and `mermaid` assets into a sibling `vendor/` folder.
+* `--format json`: Writes the resolved overview graph JSON without raw Markdown bodies (defaults to `docs/specloom_graph.json`).
+* `--format all`: Writes Markdown, HTML (+ sibling `vendor/`), and JSON together (pass `--out <dir>` to place all files in one directory).
+* `--json-out <path>`: Optional override path for JSON output when using `json` or `all`.
 
 ### `specloom onboard <paths...> --name <slice_name>`
 Inspects only the specified files or directories in an existing codebase and scaffolds a linked 5-phase draft slice (`oc`, `sc`, `lcomp`, `pcomp`, `logical_draft` `fchain`) pre-populated with discovered `code_paths` and `test_paths`. Never modifies application source files.
@@ -87,12 +97,12 @@ All nine MCP tools are stateless, lock-free, and safe for concurrent calls from 
 | Tool Name | Required Parameters | Optional Parameters | Returns |
 | :--- | :--- | :--- | :--- |
 | `specloom_init` | — | `dir` | JSON `init_result` |
-| `specloom_status` | — | `dir` | JSON `{ report, rollup }` |
-| `specloom_check` | — | `dir`, `strict` (`boolean`) | JSON `validation_report` (`isError: true` on fail) |
-| `specloom_context` | `id` (`string`) | `dir`, `format` (`"json"` \| `"md"`) | `context_pack` JSON or Markdown |
+| `specloom_status` | — | `dir` | JSON `{ report, rollup, stale_children, open_decisions }` |
+| `specloom_check` | — | `dir`, `strict` (`boolean`), `lint` (`boolean`) | JSON `validation_report` (`isError: true` on fail) |
+| `specloom_context` | `id` (`string`) | `dir`, `format` (`"json"` \| `"md"`), `slice` (`string`) | `context_pack` JSON or Markdown |
 | `specloom_impact` | `id` (`string`) | `dir` | JSON `impact_report` |
-| `specloom_handshake` | — *(one of `id`, `phase`, `all`)* | `dir`, `id`, `phase`, `all` (`boolean`) | JSON `handshake_result` |
-| `specloom_export` | — | `dir`, `out` (`string`) | JSON `export_result` |
+| `specloom_handshake` | — *(one of `id`, `phase`, `all`)* | `dir`, `id`, `phase`, `all` (`boolean`), `dry_run` (`boolean`) | JSON `handshake_result` |
+| `specloom_export` | — | `dir`, `format` (`"md"` \| `"html"` \| `"json"` \| `"all"`), `out` (`string`), `json_out` (`string`) | JSON `export_result` |
 | `specloom_onboard` | `paths` (`string[]`), `name` (`string`) | `dir` | JSON `onboard_result` |
 | `specloom_upgrade` | — | `dir` | JSON `upgrade_result` |
 

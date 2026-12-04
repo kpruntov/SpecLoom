@@ -50,4 +50,40 @@ describe('fchain_004: Assemble self-contained worker context pack', () => {
     expect(mcp_md.text).toContain('# Context Pack: fchain_004');
     expect(mcp_md.text).toContain('src/controllers/context_controller.ts');
   });
+
+  it('attaches referencing functional chain tests and criteria to physical_component context packs and supports --slice', () => {
+    const repo_root = resolve(process.cwd());
+    const pcomp_pack = assemble_context_pack(repo_root, 'pcomp_006');
+
+    expect(pcomp_pack.test_paths).toEqual(['tests/fchain_004_context_pack.test.ts']);
+    expect(pcomp_pack.referencing_chains).toHaveLength(1);
+    expect(pcomp_pack.referencing_chains[0].id).toBe('fchain_004');
+    expect(pcomp_pack.referencing_chains[0].verification_criteria.length).toBeGreaterThanOrEqual(4);
+
+    const pcomp_md = render_context_pack_markdown(pcomp_pack);
+    expect(pcomp_md).toContain('## Referencing Functional Chains & Verification Criteria');
+    expect(pcomp_md).toContain('tests/fchain_004_context_pack.test.ts');
+
+    const sliced = assemble_context_pack(repo_root, 'pcomp_004', { slice: 'fchain_002' });
+    expect(sliced.referencing_chains.map((c) => c.id)).toEqual(['fchain_002']);
+    expect(sliced.test_paths).toEqual(['tests/fchain_002_handshake_and_drift.test.ts']);
+
+    const mcp_sliced = execute_mcp_tool('specloom_context', {
+      dir: repo_root,
+      id: 'pcomp_004',
+      slice: 'fchain_002',
+      format: 'json',
+    });
+    expect(mcp_sliced.is_error).toBe(false);
+    expect(JSON.parse(mcp_sliced.text).test_paths).toEqual([
+      'tests/fchain_002_handshake_and_drift.test.ts',
+    ]);
+
+    expect(() => assemble_context_pack(repo_root, 'pcomp_006', { slice: 'fchain_001' })).toThrow(
+      /not a functional_chain referencing/,
+    );
+    expect(() => assemble_context_pack(repo_root, 'fchain_004', { slice: 'fchain_004' })).toThrow(
+      /--slice is only supported/,
+    );
+  });
 });

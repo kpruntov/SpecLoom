@@ -1,14 +1,23 @@
-import { join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import {
   type capability_readiness,
   type chain_readiness,
+  type export_format,
+  type export_options,
   type export_result,
+  type open_decision_record,
   type parsed_artifact,
   type readiness_rollup,
 } from '../domain/types.js';
-import { path_exists, write_spec_file } from '../storage/workspace_store.js';
-import { build_trace_graph } from './graph_controller.js';
+import {
+  path_exists,
+  resolve_package_root,
+  write_spec_file,
+} from '../storage/workspace_store.js';
+import { build_trace_graph, is_oc_fully_external } from './graph_controller.js';
 import { parse_all_artifacts } from './validation_controller.js';
+import { build_visualization_graph } from './viz_graph_builder.js';
 
 /**
  * Computes functional chain verification readiness and rolls it up to system and operational capabilities.
@@ -86,6 +95,8 @@ export function compute_readiness_rollup(workspace_root: string): readiness_roll
       ready_chain_count: oc_chains.filter((c) => c.ready).length,
       total_chain_count: oc_chains.length,
       mission_checks: artifact.checklists['## Mission Acceptance Checks'] ?? [],
+      external_only: is_oc_fully_external(artifact),
+      external_realizations: [...(artifact.frontmatter.external_realizations ?? [])],
     });
   }
 
@@ -94,6 +105,34 @@ export function compute_readiness_rollup(workspace_root: string): readiness_roll
     system_capabilities,
     operational_capabilities,
   };
+}
+
+/**
+ * Collects structured `open_decisions` entries across all valid artifacts, sorted by owner.
+ */
+export function collect_open_decisions(workspace_root: string): open_decision_record[] {
+  const artifacts = parse_all_artifacts(workspace_root).filter((a) => !a.parse_error);
+  const records: open_decision_record[] = [];
+
+  for (const artifact of artifacts) {
+    for (const decision of artifact.frontmatter.open_decisions ?? []) {
+      records.push({
+        artifact_id: artifact.id,
+        artifact_type: artifact.type,
+        artifact_title: artifact.title,
+        id: decision.id,
+        owner: decision.owner,
+        text: decision.text,
+      });
+    }
+  }
+
+  return records.sort(
+    (a, b) =>
+      a.owner.localeCompare(b.owner) ||
+      a.artifact_id.localeCompare(b.artifact_id) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 function render_phase_section(title: string, items: parsed_artifact[]): string[] {
@@ -126,15 +165,72 @@ function render_phase_section(title: string, items: parsed_artifact[]): string[]
   return lines;
 }
 
-/**
- * Compiles a consolidated, deterministic Markdown stakeholder and mission-acceptance report.
- */
-export function export_stakeholder_report(
+const valid_export_formats = new Set<export_format>(['md', 'html', 'json', 'all']);
+
+function resolve_export_paths(
   workspace_root: string,
-  out_path?: string,
-): export_result {
+  format: export_format,
+  out?: string,
+  json_out?: string,
+): { md_path: string; html_path: string; json_path: string } {
+  const default_md = join(workspace_root, 'docs', 'specloom_report.md');
+  const default_html = join(workspace_root, 'docs', 'specloom_overview.html');
+  const default_json = join(workspace_root, 'docs', 'specloom_graph.json');
+
+  if (format === 'md') {
+    return {
+      md_path: out ? join(workspace_root, out) : default_md,
+      html_path: default_html,
+      json_path: default_json,
+    };
+  }
+  if (format === 'html') {
+    return {
+      md_path: default_md,
+      html_path: out ? join(workspace_root, out) : default_html,
+      json_path: json_out ? join(workspace_root, json_out) : default_json,
+    };
+  }
+  if (format === 'json') {
+    const resolved_json = json_out
+      ? join(workspace_root, json_out)
+      : out
+        ? join(workspace_root, out)
+        : default_json;
+    return {
+      md_path: default_md,
+      html_path: default_html,
+      json_path: resolved_json,
+    };
+  }
+
+  // format === 'all'
+  const is_file_out = Boolean(out && /\.(md|html|json)$/i.test(out));
+  if (out && !is_file_out) {
+    const out_dir = join(workspace_root, out);
+    return {
+      md_path: join(out_dir, 'specloom_report.md'),
+      html_path: join(out_dir, 'specloom_overview.html'),
+      json_path: json_out ? join(workspace_root, json_out) : join(out_dir, 'specloom_graph.json'),
+    };
+  }
+
+  return {
+    md_path: out && /\.md$/i.test(out) ? join(workspace_root, out) : default_md,
+    html_path: out && /\.html$/i.test(out) ? join(workspace_root, out) : default_html,
+    json_path: json_out
+      ? join(workspace_root, json_out)
+      : out && /\.json$/i.test(out)
+        ? join(workspace_root, out)
+        : default_json,
+  };
+}
+
+function build_stakeholder_markdown(
+  workspace_root: string,
+  rollup: readiness_rollup,
+): string {
   const artifacts = parse_all_artifacts(workspace_root).filter((a) => !a.parse_error);
-  const rollup = compute_readiness_rollup(workspace_root);
 
   const by_type = (target_type: parsed_artifact['type']) =>
     artifacts
@@ -146,7 +242,7 @@ export function export_stakeholder_report(
   lines.push('');
   lines.push('## Mission Acceptance Summary');
   lines.push('');
-  lines.push('| Operational Capability | Status | Ready Chains | Mission Checks |');
+  lines.push('| Operational Capability | Status | Chains With Test Files | Mission Checks |');
   lines.push('| :--- | :--- | :--- | :--- |');
   for (const oc of rollup.operational_capabilities) {
     const checks_count = oc.mission_checks?.length ?? 0;
@@ -162,15 +258,88 @@ export function export_stakeholder_report(
   lines.push(...render_phase_section('4. Physical Architecture', by_type('physical_component')));
   lines.push(...render_phase_section('5. Functional Chains', by_type('functional_chain')));
 
-  const markdown = `${lines.join('\n').trim()}\n`;
-  const resolved_out = out_path
-    ? join(workspace_root, out_path)
-    : join(workspace_root, 'docs', 'specloom_report.md');
-  write_spec_file(resolved_out, markdown);
+  return `${lines.join('\n').trim()}\n`;
+}
+
+/**
+ * Compiles stakeholder Markdown, interactive offline HTML overview, and/or resolved graph JSON.
+ */
+export function export_stakeholder_report(
+  workspace_root: string,
+  options?: string | export_options,
+): export_result {
+  const normalized: export_options =
+    typeof options === 'string' ? { format: 'md', out: options } : (options ?? {});
+  const format: export_format = normalized.format ?? 'md';
+  if (!valid_export_formats.has(format)) {
+    throw new Error(`Invalid export format "${format}". Expected md, html, json, or all`);
+  }
+
+  const rollup = compute_readiness_rollup(workspace_root);
+  const paths = resolve_export_paths(workspace_root, format, normalized.out, normalized.json_out);
+
+  let markdown: string | undefined;
+  if (format === 'md' || format === 'all') {
+    markdown = build_stakeholder_markdown(workspace_root, rollup);
+    write_spec_file(paths.md_path, markdown);
+  }
+
+  if (format === 'md') {
+    return {
+      format,
+      out_path: paths.md_path,
+      markdown,
+      rollup,
+    };
+  }
+
+  const graph = build_visualization_graph(workspace_root);
+  let html_path: string | undefined;
+  let json_path: string | undefined;
+  let vendor_path: string | undefined;
+
+  if (format === 'html' || format === 'all') {
+    const specviz_dir = join(resolve_package_root(), 'assets', 'specviz');
+    const template_path = join(specviz_dir, 'template.html');
+    if (!existsSync(template_path)) {
+      throw new Error(`Bundled visualization template missing at ${template_path}`);
+    }
+    const template = readFileSync(template_path, 'utf8');
+    // Escape "<" so embedded specification text can never close the script element
+    const payload = JSON.stringify(graph).replace(/</g, '\\u003c');
+    const html = template.replace('__GRAPH_JSON__', () => payload);
+    write_spec_file(paths.html_path, html);
+    html_path = paths.html_path;
+
+    const vendor_src = join(specviz_dir, 'vendor');
+    const vendor_dst = join(dirname(paths.html_path), 'vendor');
+    if (existsSync(vendor_src)) {
+      mkdirSync(dirname(vendor_dst), { recursive: true });
+      cpSync(vendor_src, vendor_dst, { recursive: true });
+      vendor_path = vendor_dst;
+    }
+  }
+
+  if (format === 'json' || format === 'all') {
+    const exported_json = `${JSON.stringify(
+      graph,
+      (key, value) => (key === 'body' ? undefined : value),
+      2,
+    )}\n`;
+    write_spec_file(paths.json_path, exported_json);
+    json_path = paths.json_path;
+  }
+
+  const primary_out = format === 'html' ? html_path! : format === 'json' ? json_path! : paths.md_path;
 
   return {
-    out_path: resolved_out,
+    format,
+    out_path: primary_out,
+    html_path,
+    json_path,
+    vendor_path,
     markdown,
     rollup,
+    stats: graph.stats,
   };
 }

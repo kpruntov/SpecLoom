@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { compute_coverage_gaps } from '../src/controllers/graph_controller.js';
-import { init_workspace, validate_workspace } from '../src/controllers/validation_controller.js';
+import {
+  init_workspace,
+  lint_workspace,
+  validate_workspace,
+} from '../src/controllers/validation_controller.js';
 import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
 
 const temp_dirs: string[] = [];
@@ -515,5 +519,419 @@ sequenceDiagram
       timeout: 5000,
     });
     expect(mcp_out).toContain('specloom-mcp');
+  });
+
+  it('validates multi-block dual-level sequences with effective pcomp roles and emits non-blocking advisories and lint warnings', () => {
+    const root = make_temp_dir();
+    init_workspace(root);
+
+    writeFileSync(
+      join(root, '.specloom/01_operational_capabilities/oc_001_sync.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: Sync Data Capability
+status: draft
+agreed_hash: null
+operational_actors:
+  - operator
+operational_activities:
+  - sync_data
+---
+
+## Mission & Context
+Operator syncs data.
+
+## Operational Outcome
+Data stays aligned.
+
+## Operational Scenarios
+1. Operator runs sync.
+
+## Mission Acceptance Checks
+- [ ] Check A.
+- [ ] Check B.
+
+## Operational Constraints & Risks
+No policy exceptions allowed.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/02_system_capabilities/sc_001_sync.md'),
+      `---
+id: sc_001
+type: system_capability
+title: System Sync
+status: draft
+agreed_hash: null
+realizes:
+  - oc_001
+system_actors:
+  - operator
+system_functions:
+  - run_sync
+---
+
+## System Purpose & Boundary
+This description intentionally uses well over twenty five words inside one single active sentence so the advisory lint checker clearly flags its excessive length without failing workspace validation.
+
+## External Interactions
+- Operator invokes sync.
+
+## Business Rules & Constraints
+- Sync is deterministic.
+
+## System Acceptance Criteria
+- [ ] Sync works.
+- [ ] Sync logs status.
+- [ ] Sync handles retries.
+`,
+      'utf8',
+    );
+
+    const make_lcomp = (
+      id: string,
+      role: 'interface' | 'controller' | 'storage',
+      fns: string[],
+      exchanges: string[],
+    ) => `---
+id: ${id}
+type: logical_component
+title: Component ${id}
+status: draft
+agreed_hash: null
+component_role: ${role}
+realizes:
+  - sc_001
+logical_functions:
+${fns.map((f) => `  - ${f}`).join('\n')}
+logical_interfaces:
+  - port_${id}
+${exchanges.length > 0 ? `exchanges_with:\n${exchanges.map((e) => `  - ${e}`).join('\n')}` : ''}
+---
+
+## Logical Responsibility & Boundary
+Boundary.
+
+## Allocated Logical Functions
+Functions.
+
+## Logical Exchanges & Domain Concepts
+Exchanges.
+
+## Design Rationale & Cohesion
+Cohesion.
+`;
+
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_001_iface.md'),
+      make_lcomp('lcomp_001', 'interface', ['accept_sync'], ['lcomp_002']),
+      'utf8',
+    );
+    // Asymmetric exchanges_with: lcomp_002 does NOT list lcomp_001 back
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_002_ctrl.md'),
+      make_lcomp('lcomp_002', 'controller', ['process_sync'], []),
+      'utf8',
+    );
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_003_store.md'),
+      make_lcomp('lcomp_003', 'storage', ['save_sync'], []),
+      'utf8',
+    );
+
+    // Multi-role physical module realizes both interface (lcomp_001) and controller (lcomp_002)
+    writeFileSync(
+      join(root, '.specloom/04_physical_architecture/pcomp_001_app.md'),
+      `---
+id: pcomp_001
+type: physical_component
+title: App Module
+status: draft
+agreed_hash: null
+pcomp_type: behavioral
+component_role: controller
+realizes:
+  - lcomp_001
+  - lcomp_002
+code_paths:
+  - src/app.ts
+interfaces:
+  - cli_sync
+---
+
+## Physical Boundary & Runtime
+Runtime.
+
+## Concrete Interfaces & Contracts
+Contracts.
+
+## Key Technical Decisions
+Decisions.
+
+## Deployment & Code Mapping
+Mapping.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      join(root, '.specloom/04_physical_architecture/pcomp_002_db.md'),
+      `---
+id: pcomp_002
+type: physical_component
+title: DB Store
+status: draft
+agreed_hash: null
+pcomp_type: behavioral
+component_role: storage
+realizes:
+  - lcomp_003
+code_paths:
+  - src/db.ts
+interfaces:
+  - write_db
+---
+
+## Physical Boundary & Runtime
+Runtime.
+
+## Concrete Interfaces & Contracts
+Contracts.
+
+## Key Technical Decisions
+Decisions.
+
+## Deployment & Code Mapping
+Mapping.
+`,
+      'utf8',
+    );
+
+    writeFileSync(join(root, 'sync.test.ts'), 'export const ok = true;\n', 'utf8');
+
+    // Dual-level chain: pcomp_001 legally connects to both operator (as interface) and pcomp_002 (as controller)
+    const chain_path = join(root, '.specloom/05_functional_chains/fchain_001_sync.md');
+    writeFileSync(
+      chain_path,
+      `---
+id: fchain_001
+type: functional_chain
+title: Sync Flow
+status: draft
+agreed_hash: null
+refinement_stage: physical_refined
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+  - lcomp_002
+  - lcomp_003
+physical_components:
+  - pcomp_001
+  - pcomp_002
+test_paths:
+  - sync.test.ts
+---
+
+## Flow Objective & Trigger
+Runs sync.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: logical
+    participant operator
+    participant lcomp_001
+    participant lcomp_002
+    participant lcomp_003
+    operator->>lcomp_001: accept_sync
+    lcomp_001->>lcomp_002: process_sync
+    lcomp_002->>lcomp_003: undeclared_fn
+\`\`\`
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: physical
+    participant operator
+    participant pcomp_001
+    participant pcomp_002
+    operator->>pcomp_001: cli_sync
+    pcomp_001->>pcomp_001: self_helper
+    pcomp_001->>pcomp_002: write_db
+\`\`\`
+
+## Verification Criteria
+- [ ] Sync starts cleanly.
+- [ ] Sync validates inputs.
+- [ ] Sync persists state.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/terms.yaml'),
+      `banned:
+  - policy
+preferred:
+  syncs: synchronizes
+`,
+      'utf8',
+    );
+
+    const report = validate_workspace(root, { lint: true });
+    expect(report.ok).toBe(true);
+    expect(report.errors).toEqual([]);
+
+    const advisory_codes = new Set(report.advisories.map((a) => a.code));
+    expect(advisory_codes.has('unknown_sequence_message')).toBe(true);
+    // Self-call pcomp_001->>pcomp_001: self_helper must NOT trigger unknown_sequence_message
+    expect(report.advisories.some((a) => a.message.includes('self_helper'))).toBe(false);
+    expect(advisory_codes.has('asymmetric_exchanges_with')).toBe(true);
+    expect(advisory_codes.has('undeclared_logical_exchange')).toBe(true);
+
+    const lint_codes = new Set(report.lint_warnings.map((w) => w.code));
+    expect(lint_codes.has('lint_criteria_count')).toBe(true);
+    expect(lint_codes.has('lint_sentence_too_long')).toBe(true);
+    expect(lint_codes.has('lint_banned_term')).toBe(true);
+    expect(lint_codes.has('lint_preferred_term')).toBe(true);
+
+    // Direct lint_workspace and MCP specloom_check with lint=true match
+    expect(lint_workspace(root)).toEqual(report.lint_warnings);
+    const mcp_res = execute_mcp_tool('specloom_check', { dir: root, lint: true });
+    expect(mcp_res.is_error).toBe(false);
+    expect(JSON.parse(mcp_res.text).lint_warnings).toEqual(report.lint_warnings);
+
+    // Test dual-level refinement advisories (unlisted pcomp, unmapped logical edge, unrealized lcomp)
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_004_extra.md'),
+      make_lcomp('lcomp_004', 'controller', ['extra_fn'], []),
+      'utf8',
+    );
+    writeFileSync(
+      chain_path,
+      `---
+id: fchain_001
+type: functional_chain
+title: Sync Flow
+status: draft
+agreed_hash: null
+refinement_stage: physical_refined
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+  - lcomp_002
+  - lcomp_003
+  - lcomp_004
+physical_components:
+  - pcomp_001
+test_paths:
+  - sync.test.ts
+---
+
+## Flow Objective & Trigger
+Runs sync.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: logical
+    participant lcomp_001
+    participant lcomp_003
+    lcomp_001->>lcomp_003: save_sync
+\`\`\`
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: physical
+    participant operator
+    participant pcomp_001
+    participant pcomp_002
+    operator->>pcomp_001: cli_sync
+    pcomp_001->>pcomp_002: write_db
+\`\`\`
+
+## Verification Criteria
+- [ ] Sync starts cleanly.
+- [ ] Sync validates inputs.
+- [ ] Sync persists state.
+`,
+      'utf8',
+    );
+
+    const ref_report = validate_workspace(root);
+    const ref_adv_codes = new Set(ref_report.advisories.map((a) => a.code));
+    expect(ref_adv_codes.has('unlisted_physical_component')).toBe(true);
+    expect(ref_adv_codes.has('unrealized_logical_component')).toBe(true);
+    // In logical block lcomp_001 (pcomp_001) -> lcomp_003 (pcomp_002) IS mapped by pcomp_001->pcomp_002,
+    // wait: lcomp_001->lcomp_003 violates logical BCE too! Let's check BCE + unmapped_logical_edge cleanly:
+    const ref_err_codes = new Set(ref_report.errors.map((e) => e.code));
+    expect(ref_err_codes.has('bce_connectivity_violation')).toBe(true);
+
+    // Now test second-block BCE violation + mixed_sequence_level explicitly
+    writeFileSync(
+      chain_path,
+      `---
+id: fchain_001
+type: functional_chain
+title: Sync Flow
+status: draft
+agreed_hash: null
+refinement_stage: physical_refined
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+  - lcomp_002
+  - lcomp_003
+physical_components:
+  - pcomp_001
+  - pcomp_002
+test_paths:
+  - sync.test.ts
+---
+
+## Flow Objective & Trigger
+Runs sync.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: logical
+    participant operator
+    participant lcomp_001
+    participant lcomp_002
+    participant lcomp_003
+    operator->>lcomp_001: accept_sync
+    lcomp_001->>lcomp_002: process_sync
+    lcomp_002->>lcomp_003: save_sync
+\`\`\`
+
+\`\`\`mermaid
+sequenceDiagram
+    %% level: physical
+    participant operator
+    participant pcomp_002
+    participant lcomp_001
+    operator->>pcomp_002: write_db
+\`\`\`
+
+## Verification Criteria
+- [ ] Sync starts cleanly.
+- [ ] Sync validates inputs.
+- [ ] Sync persists state.
+`,
+      'utf8',
+    );
+    const multi_err_report = validate_workspace(root);
+    const multi_err_codes = new Set(multi_err_report.errors.map((e) => e.code));
+    expect(multi_err_codes.has('bce_connectivity_violation')).toBe(true);
+    expect(multi_err_codes.has('mixed_sequence_level')).toBe(true);
+    expect(multi_err_report.advisories.some((a) => a.code === 'unmapped_logical_edge')).toBe(true);
   });
 });

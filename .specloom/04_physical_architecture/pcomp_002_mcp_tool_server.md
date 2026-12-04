@@ -3,7 +3,7 @@ id: pcomp_002
 type: physical_component
 title: Stateless MCP Tool Server
 status: agreed
-agreed_hash: 95fda80c638b7bb3708e8a3e595388e822a1bb14345b3a4312d57355fb136505
+agreed_hash: f1ebf0a97bf97b7c41505c64d21f636b32dced6de1ee8bfd1ae8821b0ed82a43
 pcomp_type: behavioral
 component_role: interface
 realizes:
@@ -40,7 +40,7 @@ tags:
 Runs as a stateless Model Context Protocol server over stdio inside Node.js ESM. Translates AI tool requests directly into controller calls.
 
 ## Concrete Interfaces & Contracts
-Exposes nine stateless tools (`specloom_init`, `specloom_status`, `specloom_check`, `specloom_context`, `specloom_impact`, `specloom_handshake`, `specloom_export`, `specloom_onboard`, `specloom_upgrade`) with typed JSON schemas.
+Exposes nine stateless tools (`specloom_init`, `specloom_status`, `specloom_check`, `specloom_context`, `specloom_impact`, `specloom_handshake`, `specloom_export`, `specloom_onboard`, `specloom_upgrade`) with typed JSON schemas. `specloom_handshake` accepts `dry_run`, `specloom_context` accepts `slice`, `specloom_check` accepts `lint` and returns `advisories` and `lint_warnings`, `specloom_export` accepts `format` (`md|html|json|all`, default `md`), `out`, and `json_out`, and `specloom_status` includes stale agreed downstream children, `open_decisions`, and `external_only` readiness flags.
 
 ## Key Technical Decisions
 Uses `@modelcontextprotocol/sdk` over stdio with zero session state or lock files. Omits monolithic prompt templates because portable `skills/*/SKILL.md` files steer AI agents.

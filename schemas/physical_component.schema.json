@@ -111,6 +111,29 @@
       },
       "description": "Acyclic dependencies on peer physical components."
     },
+    "open_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "owner", "text"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "owner": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "description": "Open cross-team or architectural decisions tracked on this artifact."
+    },
     "tags": {
       "type": "array",
       "uniqueItems": true,

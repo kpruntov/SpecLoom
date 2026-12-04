@@ -10,8 +10,13 @@ import {
   assemble_context_pack,
   render_context_pack_markdown,
 } from '../controllers/context_controller.js';
-import { compute_coverage_gaps, compute_impact } from '../controllers/graph_controller.js';
 import {
+  compute_coverage_gaps,
+  compute_impact,
+  compute_stale_children,
+} from '../controllers/graph_controller.js';
+import {
+  collect_open_decisions,
   compute_readiness_rollup,
   export_stakeholder_report,
 } from '../controllers/report_controller.js';
@@ -19,8 +24,10 @@ import {
   handshake_artifacts,
   init_workspace,
   upgrade_workspace,
+  valid_phase_help_text,
   validate_workspace,
 } from '../controllers/validation_controller.js';
+import { type export_format } from '../domain/types.js';
 import { resolve_package_root } from '../storage/workspace_store.js';
 
 function read_package_version(): string {
@@ -58,6 +65,11 @@ export const mcp_tool_definitions = [
       properties: {
         dir: { type: 'string' },
         strict: { type: 'boolean' },
+        lint: {
+          type: 'boolean',
+          description:
+            'Run non-blocking STE language, criteria count (3-5), and .specloom/terms.yaml glossary checks',
+        },
       },
     },
   },
@@ -70,6 +82,7 @@ export const mcp_tool_definitions = [
         dir: { type: 'string' },
         id: { type: 'string' },
         format: { type: 'string', enum: ['json', 'md'] },
+        slice: { type: 'string' },
       },
       required: ['id'],
     },
@@ -94,19 +107,25 @@ export const mcp_tool_definitions = [
       properties: {
         dir: { type: 'string' },
         id: { type: 'string' },
-        phase: { type: 'string' },
+        phase: {
+          type: 'string',
+          description: `Exact phase filter (${valid_phase_help_text})`,
+        },
         all: { type: 'boolean' },
+        dry_run: { type: 'boolean' },
       },
     },
   },
   {
     name: 'specloom_export',
-    description: 'Compile consolidated stakeholder Markdown and acceptance report',
+    description: 'Export Markdown stakeholder report, interactive offline HTML overview, or resolved graph JSON',
     inputSchema: {
       type: 'object',
       properties: {
         dir: { type: 'string' },
+        format: { type: 'string', enum: ['md', 'html', 'json', 'all'] },
         out: { type: 'string' },
+        json_out: { type: 'string' },
       },
     },
   },
@@ -157,6 +176,7 @@ export function execute_mcp_tool(
       const report = validate_workspace(workspace_root, {
         strict: args.strict === true,
         coverage_gaps,
+        lint: args.lint === true,
       });
       return { text: JSON.stringify(report, null, 2), is_error: !report.ok };
     }
@@ -164,12 +184,18 @@ export function execute_mcp_tool(
       const coverage_gaps = compute_coverage_gaps(workspace_root);
       const report = validate_workspace(workspace_root, { coverage_gaps });
       const rollup = compute_readiness_rollup(workspace_root);
-      return { text: JSON.stringify({ report, rollup }, null, 2), is_error: false };
+      const stale_children = compute_stale_children(workspace_root);
+      const open_decisions = collect_open_decisions(workspace_root);
+      return {
+        text: JSON.stringify({ report, rollup, stale_children, open_decisions }, null, 2),
+        is_error: false,
+      };
     }
     if (tool_name === 'specloom_context') {
       const id = String(args.id ?? '');
       if (!id) throw new Error('Missing required parameter "id"');
-      const pack = assemble_context_pack(workspace_root, id);
+      const slice = typeof args.slice === 'string' && args.slice ? args.slice : undefined;
+      const pack = assemble_context_pack(workspace_root, id, { slice });
       const text =
         args.format === 'md' ? render_context_pack_markdown(pack) : JSON.stringify(pack, null, 2);
       return { text, is_error: false };
@@ -185,12 +211,15 @@ export function execute_mcp_tool(
         id: typeof args.id === 'string' ? args.id : undefined,
         phase: typeof args.phase === 'string' ? args.phase : undefined,
         all: args.all === true,
+        dry_run: args.dry_run === true,
       });
       return { text: JSON.stringify(result, null, 2), is_error: false };
     }
     if (tool_name === 'specloom_export') {
-      const out_path = typeof args.out === 'string' ? args.out : undefined;
-      const result = export_stakeholder_report(workspace_root, out_path);
+      const format = typeof args.format === 'string' ? (args.format as export_format) : undefined;
+      const out = typeof args.out === 'string' ? args.out : undefined;
+      const json_out = typeof args.json_out === 'string' ? args.json_out : undefined;
+      const result = export_stakeholder_report(workspace_root, { format, out, json_out });
       return { text: JSON.stringify(result, null, 2), is_error: false };
     }
     if (tool_name === 'specloom_onboard') {
@@ -212,7 +241,7 @@ export function execute_mcp_tool(
 }
 
 /**
- * Starts the stateless stdio MCP server for SpecLoom 2.0.
+ * Starts the stateless stdio MCP server for SpecLoom.
  */
 export async function start_mcp_server(default_dir: string = process.cwd()): Promise<void> {
   const server = new Server(

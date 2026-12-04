@@ -3,7 +3,7 @@ id: lcomp_003
 type: logical_component
 title: Artifact Validation and Handshake Engine
 status: agreed
-agreed_hash: fd235b437bcfdf55a29432d62dd367b59be06a58b87234010c657febab984b69
+agreed_hash: abf2d2e034bee6d4637eb056b760a42b9a973036dad2557e649cde109a31f2f7
 component_role: controller
 realizes:
   - sc_001
@@ -23,6 +23,9 @@ exchanges_with:
   - lcomp_001
   - lcomp_002
   - lcomp_004
+  - lcomp_005
+  - lcomp_006
+  - lcomp_007
 tags:
   - controller
   - validation

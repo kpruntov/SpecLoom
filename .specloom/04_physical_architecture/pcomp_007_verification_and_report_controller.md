@@ -3,7 +3,7 @@ id: pcomp_007
 type: physical_component
 title: Verification Rollup and Report Controller
 status: agreed
-agreed_hash: d3fad5cd7abbeb232af5194c079acb181aeedb07e65179a88acb478badb10ccf
+agreed_hash: 8750eb65900bc771f9b9c1de05022a987f331ecb2cc621f51875299a48207ed3
 pcomp_type: behavioral
 component_role: controller
 realizes:
@@ -13,8 +13,11 @@ runtime_stack:
   - typescript_5
 code_paths:
   - src/controllers/report_controller.ts
+  - src/controllers/viz_graph_builder.ts
 interfaces:
   - compute_readiness_rollup
+  - collect_open_decisions
+  - build_visualization_graph
   - export_stakeholder_report
 depends_on:
   - pcomp_003
@@ -27,13 +30,16 @@ tags:
 ---
 
 ## Physical Boundary & Runtime
-Aggregates functional chain refinement and test-path status to parent capabilities, and generates consolidated Markdown documentation and acceptance reports.
+Aggregates functional chain refinement and test-path status to parent capabilities, builds overview graphs from live controller state, and generates Markdown, JSON, and offline HTML documentation exports.
 
 ## Concrete Interfaces & Contracts
-Exposes `compute_readiness_rollup()` and `export_stakeholder_report(out_path)` returning structured readiness metrics and deterministic Markdown report content.
+- `compute_readiness_rollup()` computes capability readiness including `external_only` detection on operational capabilities.
+- `collect_open_decisions()` aggregates structured `open_decisions` across all valid artifacts.
+- `build_visualization_graph()` builds the typed overview graph directly from live `pcomp_004` (`validate_workspace`, `parse_all_artifacts`) and `pcomp_005` (`build_trace_graph`, `compute_coverage_gaps`, `compute_stale_children`) results plus `open_decisions`.
+- `export_stakeholder_report(options?)` supports `md` (default), `html`, `json`, and `all` formats, injecting escaped graph JSON into bundled `assets/specviz/template.html` and copying `assets/specviz/vendor/` beside the HTML output.
 
 ## Key Technical Decisions
-Generates Markdown directly from parsed `.specloom/` files without external template engines. Preserves embedded Mermaid diagrams and rolls up chain verification alongside operational `## Mission Acceptance Checks`.
+Reuses live validation, hashing, and graph controllers for visualization data rather than duplicating a YAML parser or hasher. Copies bundled MIT-licensed `marked` and `mermaid` assets beside exported HTML for offline use.
 
 ## Deployment & Code Mapping
-Owns `src/controllers/report_controller.ts`. Packaged into `dist/controllers/` inside `pcomp_009`.
+Owns `src/controllers/report_controller.ts` and `src/controllers/viz_graph_builder.ts`. Packaged into `dist/controllers/` inside `pcomp_009`.

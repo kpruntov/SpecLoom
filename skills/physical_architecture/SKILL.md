@@ -24,6 +24,7 @@ Physical Architecture binds agreed `logical_component` boundaries to concrete ru
   - `## Key Technical Decisions` — Concise technology and tradeoff rationale replacing separate decision documents.
   - `## Deployment & Code Mapping` — Owned `code_paths` and packaging or runtime expectations.
 - **One-Way Soft Links:** Point up to `lcomp_XXX` via `realizes`. Never edit parent `lcomp_*` files to add reverse links.
+- **Avoid Hollow Pass-Through Layers:** A `pcomp_*` inherits effective BCE roles from every `lcomp_*` in its `realizes` list. Group cohesive capabilities in one physical module instead of splitting artificial pass-through layers solely for BCE connectivity.
 
 ## 3. Execution Procedure (Inspect -> Map -> Validate -> Handshake)
 1. **Inspect Agreed LCOMPs:** Read all `.specloom/03_logical_architecture/lcomp_*.md` files.

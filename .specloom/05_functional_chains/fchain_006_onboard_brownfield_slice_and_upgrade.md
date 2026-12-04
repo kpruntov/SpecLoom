@@ -3,7 +3,7 @@ id: fchain_006
 type: functional_chain
 title: Onboard Brownfield Slice and Upgrade Workspace Assets
 status: agreed
-agreed_hash: fe1575649ab4ae86fb926cdfee132cbe48ac6cb83cfb7cbd741b91e201ec7ccc
+agreed_hash: 2e103602506c154ab6add935782133341c9b741687762565baa075ca0cc9f0d9
 refinement_stage: physical_refined
 realizes:
   - sc_008
@@ -37,6 +37,7 @@ Runs when an operator or AI agent drafts an incremental slice on an existing cod
 sequenceDiagram
     participant ai_coding_agent
     participant pcomp_001 as pcomp_001_cli_adapter
+    participant pcomp_002 as pcomp_002_mcp_server
     participant pcomp_008 as pcomp_008_brownfield_controller
     participant pcomp_004 as pcomp_004_validation_controller
     participant pcomp_003 as pcomp_003_workspace_store
@@ -54,6 +55,10 @@ sequenceDiagram
     pcomp_003-->>pcomp_008: drafted_slice_files
     pcomp_008-->>pcomp_001: onboarding_summary
     pcomp_001-->>ai_coding_agent: drafted_slice_output
+    ai_coding_agent->>pcomp_002: specloom_onboard
+    pcomp_002->>pcomp_008: onboard_target_slice
+    pcomp_008-->>pcomp_002: onboarding_summary
+    pcomp_002-->>ai_coding_agent: structured_onboard_json
 ```
 
 ## Verification Criteria

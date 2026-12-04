@@ -3,7 +3,7 @@ id: fchain_005
 type: functional_chain
 title: Roll Up Chain Verification and Export Stakeholder Documentation
 status: agreed
-agreed_hash: 30274318f7f832502172562b38e82056e2de1067fdbc1e2aecda835ef8d31a14
+agreed_hash: dc2e704975b65118c5d519daefcfae317ce74608fc9472fd5cb5dae9771dca26
 refinement_stage: physical_refined
 realizes:
   - sc_005
@@ -29,7 +29,7 @@ tags:
 ---
 
 ## Flow Objective & Trigger
-Runs when an operator or pipeline requests verification readiness or documentation export. Evaluates chain test mappings, rolls up readiness to operational acceptance checks, and exports consolidated Markdown.
+Runs when an operator or pipeline requests verification readiness or documentation export. Evaluates chain test mappings, rolls up readiness, and exports Markdown, offline HTML overviews, or resolved graph JSON.
 
 ## End-to-End Sequence
 
@@ -60,6 +60,7 @@ sequenceDiagram
 
 ## Verification Criteria
 - [ ] `compute_readiness_rollup` aggregates `refinement_stage` and mapped `test_paths` status under each `sc_*` and `oc_*`.
-- [ ] `export_stakeholder_report` compiles all five Arcadia phases in order and preserves embedded Mermaid diagrams.
-- [ ] Operational `## Mission Acceptance Checks` appear alongside rolled-up chain verification readiness in the exported report.
-- [ ] Missing `test_paths` on a `physical_refined` chain appear as readiness warnings in status and export outputs.
+- [ ] `export_stakeholder_report` defaults to deterministic Markdown (`format: md`) preserving Mermaid diagrams and operational `## Mission Acceptance Checks`.
+- [ ] Passing `format: html`, `json`, or `all` builds the overview graph from live controllers and writes offline HTML (with sibling `vendor/`) and graph JSON.
+- [ ] Status rollups label readiness as `"chains with test files"`, and `check` emits `missing_test_file` only for `verified` chains.
+- [ ] External-only OCs (`external_realizations`) suppress `uncovered_operational_capability` and appear as `external_only`, while `collect_open_decisions` groups `open_decisions` by owner.

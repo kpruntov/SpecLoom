@@ -1,6 +1,6 @@
 # Methodology, Portable Skills & Orchestration
 
-SpecLoom 2.0 implements a streamlined five-phase MBSE/Arcadia engineering loop built for human accountability and AI execution speed.
+SpecLoom implements a streamlined five-phase MBSE/Arcadia engineering loop built for human accountability and AI execution speed.
 
 ---
 

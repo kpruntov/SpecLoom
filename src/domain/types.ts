@@ -19,6 +19,14 @@ export const phase_directory_map: Record<artifact_type, string> = {
   functional_chain: '05_functional_chains',
 };
 
+export const phase_alias_map: Record<string, artifact_type> = {
+  oc: 'operational_capability',
+  sc: 'system_capability',
+  lcomp: 'logical_component',
+  pcomp: 'physical_component',
+  fchain: 'functional_chain',
+};
+
 export const schema_filename_map: Record<artifact_type, string> = {
   operational_capability: 'operational_capability.schema.json',
   system_capability: 'system_capability.schema.json',
@@ -72,6 +80,26 @@ export interface checklist_item {
   checked: boolean;
 }
 
+export interface open_decision_item {
+  id: string;
+  owner: string;
+  text: string;
+}
+
+export interface open_decision_record {
+  artifact_id: string;
+  artifact_type: artifact_type;
+  artifact_title: string;
+  id: string;
+  owner: string;
+  text: string;
+}
+
+export interface external_realization_item {
+  activity: string;
+  actor: string;
+}
+
 export interface artifact_frontmatter {
   id: string;
   type: artifact_type;
@@ -80,6 +108,7 @@ export interface artifact_frontmatter {
   agreed_hash?: string | null;
   operational_actors?: string[];
   operational_activities?: string[];
+  external_realizations?: external_realization_item[];
   realizes?: string[];
   system_actors?: string[];
   system_functions?: string[];
@@ -99,6 +128,7 @@ export interface artifact_frontmatter {
   logical_components?: string[];
   physical_components?: string[];
   test_paths?: string[];
+  open_decisions?: open_decision_item[];
   tags?: string[];
 }
 
@@ -128,6 +158,13 @@ export interface validation_error {
   message: string;
 }
 
+export interface validation_advisory {
+  file: string;
+  artifact_id?: string;
+  code: string;
+  message: string;
+}
+
 export interface coverage_gap {
   artifact_id: string;
   artifact_type: artifact_type;
@@ -140,6 +177,8 @@ export interface validation_report {
   strict: boolean;
   artifact_count: number;
   errors: validation_error[];
+  advisories: validation_advisory[];
+  lint_warnings: validation_advisory[];
   coverage_gaps: coverage_gap[];
   draft_ids: string[];
   drift_ids: string[];
@@ -147,9 +186,17 @@ export interface validation_report {
 }
 
 export interface handshake_result {
+  dry_run: boolean;
   updated_ids: string[];
   skipped_ids: string[];
   artifacts: { id: string; file: string; status: handshake_status; agreed_hash: string }[];
+}
+
+export interface stale_child_entry {
+  id: string;
+  type: artifact_type;
+  title: string;
+  modified_parents: string[];
 }
 
 export interface init_result {
@@ -183,10 +230,19 @@ export interface impact_report {
   optional_code_mentions: string[];
 }
 
+export interface referencing_chain_context {
+  id: string;
+  title: string;
+  refinement_stage: refinement_stage_type;
+  test_paths: string[];
+  verification_criteria: checklist_item[];
+}
+
 export interface context_pack {
   target: parsed_artifact;
   upstream: parsed_artifact[];
   related_components: parsed_artifact[];
+  referencing_chains: referencing_chain_context[];
   code_paths: string[];
   test_paths: string[];
   optional_code_mentions: string[];
@@ -211,6 +267,8 @@ export interface capability_readiness {
   ready_chain_count: number;
   total_chain_count: number;
   mission_checks?: checklist_item[];
+  external_only?: boolean;
+  external_realizations?: external_realization_item[];
 }
 
 export interface readiness_rollup {
@@ -219,10 +277,90 @@ export interface readiness_rollup {
   operational_capabilities: capability_readiness[];
 }
 
+export type export_format = 'md' | 'html' | 'json' | 'all';
+
+export interface export_options {
+  format?: export_format;
+  out?: string;
+  json_out?: string;
+}
+
+export interface viz_graph_stats {
+  artifacts: number;
+  agreed: number;
+  draft: number;
+  modified: number;
+  errors: number;
+  warnings: number;
+  gaps: number;
+}
+
+export interface viz_graph_phase {
+  key: string;
+  type: artifact_type;
+  label: string;
+  count: number;
+}
+
+export interface viz_graph_node {
+  id: string;
+  type: artifact_type;
+  phase: string;
+  phaseIndex: number;
+  title: string;
+  status: handshake_status;
+  declaredStatus: handshake_status;
+  drifted: boolean;
+  file: string;
+  tags: string[];
+  actors: string[];
+  facets: { label: string; items: string[] }[];
+  summary: string;
+  body: string;
+  diagrams: number;
+  checks: { done: boolean; text: string }[];
+  openDecisions: { section: string | null; text: string }[];
+  upstream: string[];
+  downstream: string[];
+  gaps: string[];
+  missingTests: string[];
+}
+
+export interface viz_graph_edge {
+  from: string;
+  to: string;
+  kind: string;
+  snippet?: string;
+}
+
+export interface viz_graph_issue {
+  severity: 'error' | 'warning' | 'gap';
+  code: string;
+  id: string | null;
+  message: string;
+}
+
+export interface viz_graph_payload {
+  project: string;
+  generatedAt: string;
+  phases: viz_graph_phase[];
+  nodes: viz_graph_node[];
+  edges: viz_graph_edge[];
+  issues: viz_graph_issue[];
+  openDecisions: { id: string; section: string | null; text: string }[];
+  staleChildren: stale_child_entry[];
+  stats: viz_graph_stats;
+}
+
 export interface export_result {
+  format: export_format;
   out_path: string;
-  markdown: string;
+  html_path?: string;
+  json_path?: string;
+  vendor_path?: string;
+  markdown?: string;
   rollup: readiness_rollup;
+  stats?: viz_graph_stats;
 }
 
 export interface onboard_result {

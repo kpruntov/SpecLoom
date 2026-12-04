@@ -30,3 +30,7 @@ demo/
 *.tgz
 .spec/.lock
 .spec/data/04_system/test_fr_array.json
+.tmp/
+docs/specloom_overview.html
+docs/specloom_graph.json
+docs/vendor/

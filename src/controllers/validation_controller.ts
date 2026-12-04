@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020Module from 'ajv/dist/2020.js';
+import { parse as parse_yaml } from 'yaml';
 import { apply_handshake_to_markdown } from '../domain/hasher.js';
 import { parse_spec_file } from '../domain/parser.js';
 import {
@@ -10,10 +11,12 @@ import {
   type handshake_status,
   type init_result,
   type parsed_artifact,
+  phase_alias_map,
   phase_directory_map,
   required_headings_map,
   schema_filename_map,
   type upgrade_result,
+  type validation_advisory,
   type validation_error,
   type validation_report,
 } from '../domain/types.js';
@@ -56,71 +59,159 @@ function is_allowed_bce_edge(role_a: string, role_b: string): boolean {
   return false;
 }
 
+function is_allowed_bce_role_sets(roles_a: Set<string>, roles_b: Set<string>): boolean {
+  for (const role_a of roles_a) {
+    for (const role_b of roles_b) {
+      if (is_allowed_bce_edge(role_a, role_b)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+type sequence_request_edge = {
+  src: string;
+  dst: string;
+  msg: string;
+};
+
+type parsed_sequence_block = {
+  level: 'logical' | 'physical';
+  participants: string[];
+  request_edges: sequence_request_edge[];
+};
+
 function check_sequence_diagrams(
   artifact: parsed_artifact,
-  role_by_id: Map<string, string>,
+  effective_roles_by_id: Map<string, Set<string>>,
   known_actors: Set<string>,
   errors: validation_error[],
-): void {
-  const mermaid_match = artifact.body.match(/```mermaid\nsequenceDiagram\n([\s\S]*?)```/);
-  if (!mermaid_match) {
-    return;
-  }
-
-  const participant_roles = new Map<string, string>();
-  const lines = mermaid_match[1]
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith('%%'));
-
-  let edge_count = 0;
-
-  for (const line of lines) {
-    const participant_match = line.match(/^participant\s+([a-z0-9_]+)(?:\s+as\s+[a-z0-9_]+)?$/);
-    if (participant_match) {
-      const pid = participant_match[1];
-      if (known_actors.has(pid)) {
-        participant_roles.set(pid, 'actor');
-      } else if (role_by_id.has(pid)) {
-        participant_roles.set(pid, role_by_id.get(pid)!);
-      } else {
-        errors.push({
-          file: artifact.relative_path,
-          artifact_id: artifact.id,
-          code: 'unknown_sequence_participant',
-          message: `Unknown participant "${pid}" in sequence diagram`,
-        });
-      }
-      continue;
-    }
-
-    const edge_match = line.match(/^([a-z0-9_]+)\s*(?:->>|-->>)\s*([a-z0-9_]+)\s*:\s*(.+)$/);
-    if (edge_match) {
-      edge_count += 1;
-      const src = edge_match[1];
-      const dst = edge_match[2];
-      const src_role = participant_roles.get(src);
-      const dst_role = participant_roles.get(dst);
-      if (!src_role || !dst_role) {
-        errors.push({
-          file: artifact.relative_path,
-          artifact_id: artifact.id,
-          code: 'undeclared_sequence_participant',
-          message: `Undeclared participant in sequence edge: "${line}"`,
-        });
-      } else if (!is_allowed_bce_edge(src_role, dst_role)) {
-        errors.push({
-          file: artifact.relative_path,
-          artifact_id: artifact.id,
-          code: 'bce_connectivity_violation',
-          message: `Illegal sequence interaction (${src_role} -> ${dst_role}): "${line}"`,
-        });
-      }
-    }
+): parsed_sequence_block[] {
+  const sequence_regex = /```mermaid\r?\nsequenceDiagram\r?\n([\s\S]*?)```/g;
+  const matches = [...artifact.body.matchAll(sequence_regex)];
+  if (matches.length === 0) {
+    return [];
   }
 
   const stage = artifact.frontmatter.refinement_stage ?? 'logical_draft';
-  if ((stage === 'physical_refined' || stage === 'verified') && edge_count === 0) {
+  const parsed_blocks: parsed_sequence_block[] = [];
+  let total_edge_count = 0;
+
+  for (const mermaid_match of matches) {
+    const raw_lines = mermaid_match[1]
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    let declared_level: 'logical' | 'physical' | null = null;
+    const lines: string[] = [];
+    for (const line of raw_lines) {
+      if (line.startsWith('%%')) {
+        const level_match = line.match(/^%%\s*level:\s*(logical|physical)\s*$/i);
+        if (level_match && declared_level === null) {
+          declared_level = level_match[1].toLowerCase() as 'logical' | 'physical';
+        }
+        continue;
+      }
+      lines.push(line);
+    }
+
+    const participant_roles = new Map<string, Set<string>>();
+    const participants: string[] = [];
+    const request_edges: sequence_request_edge[] = [];
+    let has_lcomp = false;
+    let has_pcomp = false;
+
+    for (const line of lines) {
+      const participant_match = line.match(/^participant\s+([a-z0-9_]+)(?:\s+as\s+[a-z0-9_]+)?$/);
+      if (participant_match) {
+        const pid = participant_match[1];
+        participants.push(pid);
+        if (known_actors.has(pid)) {
+          participant_roles.set(pid, new Set(['actor']));
+        } else if (effective_roles_by_id.has(pid)) {
+          participant_roles.set(pid, effective_roles_by_id.get(pid)!);
+          if (pid.startsWith('lcomp_')) has_lcomp = true;
+          if (pid.startsWith('pcomp_')) has_pcomp = true;
+        } else {
+          errors.push({
+            file: artifact.relative_path,
+            artifact_id: artifact.id,
+            code: 'unknown_sequence_participant',
+            message: `Unknown participant "${pid}" in sequence diagram`,
+          });
+        }
+        continue;
+      }
+
+      const edge_match = line.match(/^([a-z0-9_]+)\s*(->>|-->>)\s*([a-z0-9_]+)\s*:\s*(.+)$/);
+      if (edge_match) {
+        total_edge_count += 1;
+        const src = edge_match[1];
+        const arrow = edge_match[2];
+        const dst = edge_match[3];
+        const msg = edge_match[4].trim();
+        const src_roles = participant_roles.get(src);
+        const dst_roles = participant_roles.get(dst);
+        if (!src_roles || !dst_roles) {
+          errors.push({
+            file: artifact.relative_path,
+            artifact_id: artifact.id,
+            code: 'undeclared_sequence_participant',
+            message: `Undeclared participant in sequence edge: "${line}"`,
+          });
+        } else if (!is_allowed_bce_role_sets(src_roles, dst_roles)) {
+          errors.push({
+            file: artifact.relative_path,
+            artifact_id: artifact.id,
+            code: 'bce_connectivity_violation',
+            message: `Illegal sequence interaction (${[...src_roles].join('|')} -> ${[...dst_roles].join('|')}): "${line}"`,
+          });
+        }
+        if (arrow === '->>') {
+          request_edges.push({ src, dst, msg });
+        }
+      }
+    }
+
+    if (has_lcomp && has_pcomp) {
+      errors.push({
+        file: artifact.relative_path,
+        artifact_id: artifact.id,
+        code: 'mixed_sequence_level',
+        message: 'Sequence diagram cannot mix logical (lcomp_*) and physical (pcomp_*) participants',
+      });
+    } else if (declared_level === 'logical' && has_pcomp) {
+      errors.push({
+        file: artifact.relative_path,
+        artifact_id: artifact.id,
+        code: 'mixed_sequence_level',
+        message: 'Sequence diagram marked "%% level: logical" contains physical (pcomp_*) participants',
+      });
+    } else if (declared_level === 'physical' && has_lcomp) {
+      errors.push({
+        file: artifact.relative_path,
+        artifact_id: artifact.id,
+        code: 'mixed_sequence_level',
+        message: 'Sequence diagram marked "%% level: physical" contains logical (lcomp_*) participants',
+      });
+    }
+
+    const level: 'logical' | 'physical' =
+      declared_level ??
+      (has_lcomp
+        ? 'logical'
+        : has_pcomp
+          ? 'physical'
+          : stage === 'logical_draft'
+            ? 'logical'
+            : 'physical');
+
+    parsed_blocks.push({ level, participants, request_edges });
+  }
+
+  if ((stage === 'physical_refined' || stage === 'verified') && total_edge_count === 0) {
     errors.push({
       file: artifact.relative_path,
       artifact_id: artifact.id,
@@ -128,6 +219,134 @@ function check_sequence_diagrams(
       message: `Sequence diagram for ${stage} chain must contain at least one interaction edge`,
     });
   }
+
+  return parsed_blocks;
+}
+
+const criteria_heading_by_type: Partial<Record<artifact_type, string>> = {
+  operational_capability: '## Mission Acceptance Checks',
+  system_capability: '## System Acceptance Criteria',
+  functional_chain: '## Verification Criteria',
+};
+
+function escape_regex(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function strip_fenced_blocks(body: string): string {
+  return body.replace(/```[\s\S]*?```/g, '');
+}
+
+/**
+ * Runs non-blocking STE sentence length (<=25 words), checklist count (3-5), and `.specloom/terms.yaml` lint checks.
+ */
+export function lint_workspace(
+  workspace_root: string,
+  parsed_artifacts?: parsed_artifact[],
+): validation_advisory[] {
+  const artifacts = parsed_artifacts ?? parse_all_artifacts(workspace_root);
+  const warnings: validation_advisory[] = [];
+
+  const terms_path = join(workspace_root, '.specloom', 'terms.yaml');
+  let banned_terms: string[] = [];
+  let preferred_terms: Record<string, string> = {};
+  if (existsSync(terms_path)) {
+    try {
+      const parsed_terms = parse_yaml(readFileSync(terms_path, 'utf8')) as {
+        banned?: unknown;
+        preferred?: unknown;
+      } | null;
+      if (parsed_terms && Array.isArray(parsed_terms.banned)) {
+        banned_terms = parsed_terms.banned.map(String).filter(Boolean);
+      }
+      if (
+        parsed_terms &&
+        parsed_terms.preferred &&
+        typeof parsed_terms.preferred === 'object' &&
+        !Array.isArray(parsed_terms.preferred)
+      ) {
+        for (const [k, v] of Object.entries(parsed_terms.preferred as Record<string, unknown>)) {
+          if (typeof v === 'string' && v.trim()) {
+            preferred_terms[k] = v;
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed terms.yaml in advisory lint
+    }
+  }
+
+  for (const artifact of artifacts) {
+    if (artifact.parse_error) continue;
+
+    const criteria_heading = criteria_heading_by_type[artifact.type];
+    if (criteria_heading) {
+      const count = (artifact.checklists[criteria_heading] ?? []).length;
+      if (count < 3 || count > 5) {
+        warnings.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'lint_criteria_count',
+          message: `${criteria_heading} has ${count} checklist items (expected 3 to 5)`,
+        });
+      }
+    }
+
+    const prose_only = strip_fenced_blocks(artifact.body);
+    const prose_lines = prose_only
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && !l.startsWith('#') && !l.startsWith('|'))
+      .map((l) =>
+        l
+          .replace(/^(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, '')
+          .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1'),
+      );
+
+    for (const line of prose_lines) {
+      const sentences = line
+        .split(/[.!?]+(?:\s+|$)/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const sentence of sentences) {
+        const words = sentence.split(/\s+/).filter(Boolean);
+        if (words.length > 25) {
+          warnings.push({
+            file: artifact.relative_path,
+            artifact_id: artifact.id,
+            code: 'lint_sentence_too_long',
+            message: `Sentence has ${words.length} words (max 25): "${sentence.slice(0, 60)}..."`,
+          });
+        }
+      }
+    }
+
+    const term_haystack = `${artifact.title}\n${prose_only}`;
+    for (const banned of banned_terms) {
+      const rx = new RegExp(`\\b${escape_regex(banned)}\\b`, 'i');
+      if (rx.test(term_haystack)) {
+        warnings.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'lint_banned_term',
+          message: `Uses banned term "${banned}" from .specloom/terms.yaml`,
+        });
+      }
+    }
+    for (const [discouraged, preferred] of Object.entries(preferred_terms)) {
+      const rx = new RegExp(`\\b${escape_regex(discouraged)}\\b`, 'i');
+      if (rx.test(term_haystack)) {
+        warnings.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'lint_preferred_term',
+          message: `Uses "${discouraged}" (prefer "${preferred}" per .specloom/terms.yaml)`,
+        });
+      }
+    }
+  }
+
+  return warnings;
 }
 
 /**
@@ -233,7 +452,7 @@ function init_phase_counts(): Record<string, Record<handshake_status, number>> {
  */
 export function validate_workspace(
   workspace_root: string,
-  options: { strict?: boolean; coverage_gaps?: coverage_gap[] } = {},
+  options: { strict?: boolean; coverage_gaps?: coverage_gap[]; lint?: boolean } = {},
 ): validation_report {
   const strict = options.strict === true;
   const artifacts = parse_all_artifacts(workspace_root);
@@ -249,11 +468,11 @@ export function validate_workspace(
   }
 
   const errors: validation_error[] = [];
+  const advisories: validation_advisory[] = [];
   const draft_ids: string[] = [];
   const drift_ids: string[] = [];
   const phase_counts = init_phase_counts();
   const artifact_by_id = new Map<string, parsed_artifact>();
-  const role_by_id = new Map<string, string>();
   const known_actors = new Set<string>(default_sequence_actors);
   const code_path_owners = new Map<string, string>();
 
@@ -316,9 +535,6 @@ export function validate_workspace(
       });
     } else {
       artifact_by_id.set(artifact.id, artifact);
-      if (artifact.frontmatter.component_role) {
-        role_by_id.set(artifact.id, artifact.frontmatter.component_role);
-      }
       for (const actor of artifact.frontmatter.operational_actors ?? []) {
         known_actors.add(actor);
       }
@@ -377,8 +593,44 @@ export function validate_workspace(
     }
   }
 
-  // Reference integrity & sequence diagram checks
-  const ref_fields: (keyof parsed_artifact['frontmatter'])[] = [
+  // Derive effective BCE roles and lcomp -> pcomp realization map
+  const effective_roles_by_id = new Map<string, Set<string>>();
+  const pcomps_by_lcomp = new Map<string, string[]>();
+
+  for (const artifact of artifact_by_id.values()) {
+    if (artifact.type === 'logical_component' && artifact.frontmatter.component_role) {
+      effective_roles_by_id.set(artifact.id, new Set([artifact.frontmatter.component_role]));
+    } else if (artifact.type === 'physical_component') {
+      const roles = new Set<string>();
+      for (const lcomp_id of artifact.frontmatter.realizes ?? []) {
+        const lcomp = artifact_by_id.get(lcomp_id);
+        if (lcomp?.type === 'logical_component') {
+          if (lcomp.frontmatter.component_role) {
+            roles.add(lcomp.frontmatter.component_role);
+          }
+          const list = pcomps_by_lcomp.get(lcomp_id) ?? [];
+          list.push(artifact.id);
+          pcomps_by_lcomp.set(lcomp_id, list);
+        }
+      }
+      if (roles.size === 0 && artifact.frontmatter.component_role) {
+        roles.add(artifact.frontmatter.component_role);
+      }
+      if (roles.size > 0) {
+        effective_roles_by_id.set(artifact.id, roles);
+      }
+    }
+  }
+
+  // Reference integrity, sequence diagram checks, and architectural advisories
+  const ref_fields: (
+    | 'realizes'
+    | 'exchanges_with'
+    | 'hosts'
+    | 'depends_on'
+    | 'logical_components'
+    | 'physical_components'
+  )[] = [
     'realizes',
     'exchanges_with',
     'hosts',
@@ -386,6 +638,9 @@ export function validate_workspace(
     'logical_components',
     'physical_components',
   ];
+
+  const logical_edge_pairs_undirected = new Set<string>();
+  let has_any_logical_block = false;
 
   for (const artifact of artifacts) {
     if (artifact.parse_error) continue;
@@ -405,7 +660,183 @@ export function validate_workspace(
     }
 
     if (artifact.type === 'functional_chain') {
-      check_sequence_diagrams(artifact, role_by_id, known_actors, errors);
+      const parsed_blocks = check_sequence_diagrams(
+        artifact,
+        effective_roles_by_id,
+        known_actors,
+        errors,
+      );
+
+      for (const block of parsed_blocks) {
+        if (block.level === 'logical') {
+          has_any_logical_block = true;
+        }
+        for (const edge of block.request_edges) {
+          if (edge.src === edge.dst) continue;
+          const msg_token = edge.msg.trim().split(/[\s(]/)[0];
+          const dst_art = artifact_by_id.get(edge.dst);
+          if (dst_art?.type === 'logical_component') {
+            if (!(dst_art.frontmatter.logical_functions ?? []).includes(msg_token)) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'unknown_sequence_message',
+                message: `Logical request "${msg_token}" not listed in ${dst_art.id}.logical_functions`,
+              });
+            }
+          } else if (dst_art?.type === 'physical_component') {
+            if (!(dst_art.frontmatter.interfaces ?? []).includes(msg_token)) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'unknown_sequence_message',
+                message: `Physical request "${msg_token}" not listed in ${dst_art.id}.interfaces`,
+              });
+            }
+          }
+
+          if (
+            block.level === 'logical' &&
+            edge.src.startsWith('lcomp_') &&
+            edge.dst.startsWith('lcomp_')
+          ) {
+            logical_edge_pairs_undirected.add([edge.src, edge.dst].sort().join('|'));
+            const src_ex = artifact_by_id.get(edge.src)?.frontmatter.exchanges_with ?? [];
+            const dst_ex = artifact_by_id.get(edge.dst)?.frontmatter.exchanges_with ?? [];
+            if (!src_ex.includes(edge.dst) && !dst_ex.includes(edge.src)) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'undeclared_logical_exchange',
+                message: `Logical interaction ${edge.src} -> ${edge.dst} has no declared exchanges_with link`,
+              });
+            }
+          }
+        }
+      }
+
+      const logical_components = artifact.frontmatter.logical_components ?? [];
+      const physical_components = artifact.frontmatter.physical_components ?? [];
+      if (physical_components.length > 0) {
+        const pcomp_set = new Set(physical_components);
+        for (const lcomp_id of logical_components) {
+          const realized = physical_components.some((pid) =>
+            (artifact_by_id.get(pid)?.frontmatter.realizes ?? []).includes(lcomp_id),
+          );
+          if (!realized) {
+            advisories.push({
+              file: artifact.relative_path,
+              artifact_id: artifact.id,
+              code: 'unrealized_logical_component',
+              message: `Logical component "${lcomp_id}" is not realized by any listed physical_component`,
+            });
+          }
+        }
+
+        const physical_blocks = parsed_blocks.filter((b) => b.level === 'physical');
+        if (physical_blocks.length > 0) {
+          const phys_pcomps = new Set<string>();
+          for (const block of physical_blocks) {
+            for (const pid of block.participants) {
+              if (pid.startsWith('pcomp_')) phys_pcomps.add(pid);
+            }
+          }
+          for (const pid of phys_pcomps) {
+            if (!pcomp_set.has(pid)) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'unlisted_physical_component',
+                message: `Physical diagram participant "${pid}" is missing from physical_components`,
+              });
+            }
+          }
+          for (const pid of physical_components) {
+            const pcomp_art = artifact_by_id.get(pid);
+            if (pcomp_art && pcomp_art.frontmatter.pcomp_type !== 'node' && !phys_pcomps.has(pid)) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'unused_physical_component',
+                message: `Listed physical_component "${pid}" does not appear in physical sequence diagram`,
+              });
+            }
+          }
+        }
+      }
+
+      const logical_blocks = parsed_blocks.filter((b) => b.level === 'logical');
+      const physical_blocks = parsed_blocks.filter((b) => b.level === 'physical');
+      if (logical_blocks.length > 0 && physical_blocks.length > 0) {
+        const physical_edge_pairs = new Set<string>();
+        for (const block of physical_blocks) {
+          for (const edge of block.request_edges) {
+            physical_edge_pairs.add(`${edge.src}->${edge.dst}`);
+          }
+        }
+        for (const block of logical_blocks) {
+          for (const edge of block.request_edges) {
+            if (
+              !edge.src.startsWith('lcomp_') ||
+              !edge.dst.startsWith('lcomp_') ||
+              edge.src === edge.dst
+            ) {
+              continue;
+            }
+            const src_pcomps = (pcomps_by_lcomp.get(edge.src) ?? []).filter(
+              (pid) => physical_components.length === 0 || physical_components.includes(pid),
+            );
+            const dst_pcomps = (pcomps_by_lcomp.get(edge.dst) ?? []).filter(
+              (pid) => physical_components.length === 0 || physical_components.includes(pid),
+            );
+            const same_module = src_pcomps.some((p) => dst_pcomps.includes(p));
+            const mapped_physical = src_pcomps.some((ps) =>
+              dst_pcomps.some((pd) => physical_edge_pairs.has(`${ps}->${pd}`)),
+            );
+            if (!same_module && !mapped_physical) {
+              advisories.push({
+                file: artifact.relative_path,
+                artifact_id: artifact.id,
+                code: 'unmapped_logical_edge',
+                message: `Logical request ${edge.src} -> ${edge.dst} has no corresponding physical edge between mapped modules`,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Logical component exchanges_with symmetry and unused exchange advisories
+  const seen_unused_exchange_pairs = new Set<string>();
+  for (const artifact of artifacts) {
+    if (artifact.parse_error || artifact.type !== 'logical_component') continue;
+    for (const peer_id of artifact.frontmatter.exchanges_with ?? []) {
+      const peer = artifact_by_id.get(peer_id);
+      if (!peer || peer.type !== 'logical_component') continue;
+      if (!(peer.frontmatter.exchanges_with ?? []).includes(artifact.id)) {
+        advisories.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'asymmetric_exchanges_with',
+          message: `${artifact.id}.exchanges_with lists ${peer_id}, but ${peer_id}.exchanges_with does not list ${artifact.id}`,
+        });
+      }
+      if (has_any_logical_block) {
+        const pair_key = [artifact.id, peer_id].sort().join('|');
+        if (
+          !seen_unused_exchange_pairs.has(pair_key) &&
+          !logical_edge_pairs_undirected.has(pair_key)
+        ) {
+          seen_unused_exchange_pairs.add(pair_key);
+          advisories.push({
+            file: artifact.relative_path,
+            artifact_id: artifact.id,
+            code: 'unused_logical_exchange',
+            message: `Declared exchange pair ${artifact.id} <-> ${peer_id} has no logical sequence interaction`,
+          });
+        }
+      }
     }
   }
 
@@ -443,6 +874,7 @@ export function validate_workspace(
     }
   }
 
+  const lint_warnings = options.lint === true ? lint_workspace(workspace_root, artifacts) : [];
   const coverage_gaps = options.coverage_gaps ?? [];
   const ok =
     errors.length === 0 &&
@@ -453,6 +885,8 @@ export function validate_workspace(
     strict,
     artifact_count: artifacts.length,
     errors,
+    advisories,
+    lint_warnings,
     coverage_gaps,
     draft_ids,
     drift_ids,
@@ -460,17 +894,40 @@ export function validate_workspace(
   };
 }
 
+export const valid_phase_help_text =
+  'oc, sc, lcomp, pcomp, fchain | operational_capability, system_capability, logical_component, physical_component, functional_chain | 01_operational_capabilities..05_functional_chains';
+
+/**
+ * Resolves a `--phase` filter string against exact aliases, artifact types, or phase directories.
+ */
+export function resolve_phase_filter(phase: string): artifact_type {
+  if (Object.hasOwn(phase_alias_map, phase)) {
+    return phase_alias_map[phase];
+  }
+  if (Object.hasOwn(phase_directory_map, phase)) {
+    return phase as artifact_type;
+  }
+  for (const [type_key, dir_name] of Object.entries(phase_directory_map)) {
+    if (dir_name === phase) {
+      return type_key as artifact_type;
+    }
+  }
+  throw new Error(`Invalid --phase "${phase}". Valid values: ${valid_phase_help_text}`);
+}
+
 /**
  * Transitions matching `draft` or `modified` artifacts to `agreed` with their canonical SHA-256 hash.
  */
 export function handshake_artifacts(
   workspace_root: string,
-  options: { id?: string; phase?: string; all?: boolean } = {},
+  options: { id?: string; phase?: string; all?: boolean; dry_run?: boolean } = {},
 ): handshake_result {
   if (!options.id && !options.phase && !options.all) {
     throw new Error('Specify --id <artifact_id>, --phase <phase_name>, or --all to record a handshake');
   }
 
+  const target_phase_type = options.phase ? resolve_phase_filter(options.phase) : null;
+  const dry_run = options.dry_run === true;
   const artifacts = parse_all_artifacts(workspace_root);
   const updated_ids: string[] = [];
   const skipped_ids: string[] = [];
@@ -481,11 +938,7 @@ export function handshake_artifacts(
       continue;
     }
     const matches_id = options.id ? artifact.id === options.id : false;
-    const matches_phase = options.phase
-      ? artifact.phase_dir === options.phase ||
-        artifact.type === options.phase ||
-        artifact.phase_dir.includes(options.phase)
-      : false;
+    const matches_phase = target_phase_type ? artifact.type === target_phase_type : false;
     const matches = options.all === true || matches_id || matches_phase;
 
     if (!matches) {
@@ -497,11 +950,13 @@ export function handshake_artifacts(
       continue;
     }
 
-    const updated_content = apply_handshake_to_markdown(
-      artifact.raw_content,
-      artifact.computed_hash,
-    );
-    write_spec_file(artifact.file_path, updated_content);
+    if (!dry_run) {
+      const updated_content = apply_handshake_to_markdown(
+        artifact.raw_content,
+        artifact.computed_hash,
+      );
+      write_spec_file(artifact.file_path, updated_content);
+    }
     updated_ids.push(artifact.id);
     updated_records.push({
       id: artifact.id,
@@ -512,6 +967,7 @@ export function handshake_artifacts(
   }
 
   return {
+    dry_run,
     updated_ids,
     skipped_ids,
     artifacts: updated_records,

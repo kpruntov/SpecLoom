@@ -3,7 +3,7 @@ id: sc_004
 type: system_capability
 title: Assemble Minimal Self-Contained Context Packs for AI Agents
 status: agreed
-agreed_hash: 6d64c8e986e554174a2768681093532901f4e6f4f6ff6280a4dc8a8364286155
+agreed_hash: 442ab214c6e97a6e64472676c06e18a2adb4651f24cbd4cf54ef8454e8792c03
 realizes:
   - oc_004
   - oc_005
@@ -33,14 +33,16 @@ tags:
 Produces compact, self-contained context slices centered on a requested capability, component, or functional chain so single agents or isolated parallel workers receive everything required to act without reading the full specification.
 
 ## External Interactions
-- AI agent, orchestrator, or operator requests context for a target artifact ID (in JSON or concise Markdown format); the system slices the minimal upstream and peer dependency subgraph and returns the assembled `context_pack`.
+- AI agent, orchestrator, or operator requests context for a target artifact ID (in JSON or concise Markdown format, with optional `--slice <fchain_id>` filtering when targeting a physical component); the system slices the minimal upstream and peer dependency subgraph and returns the assembled `context_pack`.
 
 ## Business Rules & Constraints
 - A `context_pack` includes only the target artifact, its directly referenced components/interfaces/capabilities, relevant constraints/acceptance criteria, and declared code/test paths.
+- Targeting a `physical_component` attaches `test_paths` and `## Verification Criteria` from all `functional_chain` artifacts listing it in `physical_components`, or only the specified chain when `--slice <fchain_id>` is supplied.
 - Context retrieval is strictly read-only and side-effect-free so parallel workers never contend on shared state.
 - Output remains deterministic and compact to prevent LLM attention dilution.
 
 ## System Acceptance Criteria
 - [ ] Requesting context for a functional chain returns the chain, its participating components, parent system and operational capabilities, and mapped code/test paths while excluding unrelated artifacts.
+- [ ] Requesting context for a `physical_component` includes `test_paths` and verification criteria from referencing functional chains, and `--slice <fchain_id>` scopes output to one chain.
 - [ ] Output is available in both machine-parseable JSON (for orchestrators/MCP tools) and readable Markdown.
 - [ ] Context retrieval writes no files or locks and returns identical results across repeated concurrent invocations.

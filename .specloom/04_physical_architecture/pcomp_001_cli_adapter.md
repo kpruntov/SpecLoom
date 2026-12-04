@@ -3,7 +3,7 @@ id: pcomp_001
 type: physical_component
 title: CLI Adapter
 status: agreed
-agreed_hash: a17236ba431b54f89762a9bf153ea9d96625f6bb28407713068e215f118109ad
+agreed_hash: 332009d9917609434283a14f41f0b71e8343556ddc7d08629d44093da3db36fc
 pcomp_type: behavioral
 component_role: interface
 realizes:
@@ -40,7 +40,12 @@ tags:
 Runs as the command-line entrypoint inside Node.js ESM. Parses operator arguments, invokes controller services, and formats deterministic text or JSON outputs.
 
 ## Concrete Interfaces & Contracts
-Exposes commands `init`, `status`, `check`, `context`, `impact`, `handshake`, `export`, `onboard`, and `upgrade`. Accepts `--json` for structured output and returns deterministic exit codes (`0` pass, `1` error).
+Exposes commands `init`, `status`, `check`, `context`, `impact`, `handshake`, `export`, `onboard`, and `upgrade` under a unified `SpecLoom` CLI description. Accepts `--json` for structured output and returns deterministic exit codes (`0` pass, `1` error).
+- `handshake` supports `--dry-run`, `--yes`, exact `--phase` values documented in `--help`, and interactive confirmation when matching multiple artifacts on a TTY.
+- `context <id>` accepts `--slice <fchain_id>` to scope attached chain tests and verification criteria.
+- `check` supports `--lint` (documented in `--help` as advisory STE sentence length, criteria count, and `.specloom/terms.yaml` glossary lint) and formats architectural advisories and lint warnings.
+- `status` formats `"chains with test files"` counts, lists agreed downstream children whose upstream parent is `modified`, supports `--decisions` to group structured `open_decisions` by owner, and displays `external_only` operational capabilities cleanly.
+- `export` accepts `--format md|html|json|all` (default `md`), `--out <path>`, and `--json-out <path>`.
 
 ## Key Technical Decisions
 Uses `commander` for predictable option parsing and help text. Provides `specloom` as the primary binary and keeps `loom` as a backwards-compatible alias.

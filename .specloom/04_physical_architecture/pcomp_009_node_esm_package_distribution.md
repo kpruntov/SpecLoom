@@ -3,7 +3,7 @@ id: pcomp_009
 type: physical_component
 title: Node ESM npx Package Distribution
 status: agreed
-agreed_hash: f66948f39f2c3d4c7d1cdfd9439a9709628389b75b50e99d9833c71e40f54e06
+agreed_hash: ae0cd2661e26879823858e17c3ba9f571736afb76abcebd486b672751fb91779
 pcomp_type: node
 component_role: deployment
 hosts:
@@ -26,6 +26,7 @@ code_paths:
   - vitest.config.ts
   - schemas/
   - skills/
+  - assets/
 interfaces:
   - bin_specloom
   - bin_loom
@@ -44,7 +45,7 @@ Defines the Node.js `>=20` pure ESM npm package and build configuration hosting 
 Publishes CLI binaries (`specloom`, `loom`) and MCP server binaries (`specloom-mcp`, `loom-server`) on the `6.0.0` semver line.
 
 ## Key Technical Decisions
-Uses pure JavaScript runtime dependencies (`yaml`, `ajv`, `commander`, `@modelcontextprotocol/sdk`) with zero native addons. Uses `vitest` for TypeScript ESM testing and restricts `"files"` to `dist`, `schemas`, `skills`, `LICENSE`, and `README.md`.
+Uses pure JavaScript runtime dependencies (`yaml`, `ajv`, `commander`, `@modelcontextprotocol/sdk`) with zero native addons. Restricts `"files"` to `dist`, `schemas`, `skills`, `assets`, `docs`, `LICENSE`, and `README.md`, bundling `assets/specviz/template.html` and offline `marked`/`mermaid` vendor assets.
 
 ## Deployment & Code Mapping
-Owns `package.json`, `tsconfig.json`, `vitest.config.ts`, `schemas/`, and `skills/`. Excludes `specloom_v1/` and repository-local `.specloom/` from published tarballs.
+Owns `package.json`, `tsconfig.json`, `vitest.config.ts`, `schemas/`, `skills/`, and `assets/`. Excludes `specloom_v1/` and repository-local `.specloom/` from published tarballs.

@@ -3,7 +3,7 @@ id: fchain_001
 type: functional_chain
 title: Initialize Workspace and Validate Specification Integrity
 status: agreed
-agreed_hash: 7b1d23864c7adfc9fe302c8ddc54a30f8f06bd02e8b7534adc819dba66666606
+agreed_hash: 4fe17ad116c1acd6d0672bd91ef62cb1ee3b96f79d0b8ed4e7bc48fc58508972
 refinement_stage: physical_refined
 realizes:
   - sc_001
@@ -36,7 +36,9 @@ Runs when an operator or agent invokes workspace initialization or specification
 ```mermaid
 sequenceDiagram
     participant human_operator
+    participant ai_coding_agent
     participant pcomp_001 as pcomp_001_cli_adapter
+    participant pcomp_002 as pcomp_002_mcp_server
     participant pcomp_004 as pcomp_004_validation_controller
     participant pcomp_005 as pcomp_005_graph_controller
     participant pcomp_003 as pcomp_003_workspace_store
@@ -50,10 +52,15 @@ sequenceDiagram
     pcomp_005-->>pcomp_004: advisory_gap_list
     pcomp_004-->>pcomp_001: validation_report
     pcomp_001-->>human_operator: formatted_output_and_exit_code
+    ai_coding_agent->>pcomp_002: specloom_check
+    pcomp_002->>pcomp_004: validate_workspace
+    pcomp_004-->>pcomp_002: validation_report
+    pcomp_002-->>ai_coding_agent: structured_validation_json
 ```
 
 ## Verification Criteria
 - [ ] Calling `init_workspace` creates all five `.specloom/` phase folders, `schemas/`, and `skills/` idempotently without overwriting existing specifications.
-- [ ] Calling `validate_workspace` rejects malformed YAML frontmatter, duplicate IDs, and broken references with file-level error paths.
-- [ ] Advisory coverage gaps appear as warnings in default mode and cause a failure exit code in strict mode.
+- [ ] Calling `validate_workspace` rejects malformed YAML frontmatter, duplicate IDs, broken references, and illegal BCE edges across all `sequenceDiagram` blocks using effective `pcomp` roles.
+- [ ] Advisory coverage gaps appear as warnings in default mode and fail under `--strict`, while dual-level refinement, sequence message-name, and `exchanges_with` advisories remain non-blocking.
+- [ ] Passing `--lint` runs `lint_workspace` to report checklist counts outside 3–5, sentences above 25 words, and `.specloom/terms.yaml` term violations as non-blocking advisories.
 - [ ] Both `cli_check` and `specloom_check` return identical structured validation results.

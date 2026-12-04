@@ -1,4 +1,4 @@
-# SpecLoom 2.0 Quickstart Guide
+# SpecLoom Quickstart Guide
 
 Follow this guide to initialize SpecLoom, validate specifications, connect an AI agent via MCP, or adopt SpecLoom incrementally on an existing codebase.
 
@@ -136,14 +136,16 @@ Register `specloom-mcp` in your MCP client config:
   "mcpServers": {
     "specloom": {
       "command": "npx",
-      "args": ["-y", "specloom-mcp", "--dir", "/path/to/your/repo"]
+      "args": ["-y", "-p", "specloom", "specloom-mcp", "--dir", "/path/to/your/repo"]
     }
   }
 }
 ```
 
+Or install globally (`npm install -g specloom`) and set `"command": "specloom-mcp"` (check availability with `which specloom-mcp` instead of hardcoding machine-specific `nvm` paths).
+
 Test the server locally with the official MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector npx -y specloom-mcp --dir /path/to/your/repo
+npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /path/to/your/repo
 ```
