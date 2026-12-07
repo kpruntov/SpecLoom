@@ -3,7 +3,7 @@ id: pcomp_007
 type: physical_component
 title: Verification Rollup and Report Controller
 status: agreed
-agreed_hash: 8750eb65900bc771f9b9c1de05022a987f331ecb2cc621f51875299a48207ed3
+agreed_hash: f49e5ec416b6945da4499a8466552a0bb3516f97dadecb159bd29aa0aabe6fa0
 pcomp_type: behavioral
 component_role: controller
 realizes:
@@ -17,6 +17,7 @@ code_paths:
 interfaces:
   - compute_readiness_rollup
   - collect_open_decisions
+  - compute_delivery_progress
   - build_visualization_graph
   - export_stakeholder_report
 depends_on:
@@ -35,7 +36,8 @@ Aggregates functional chain refinement and test-path status to parent capabiliti
 ## Concrete Interfaces & Contracts
 - `compute_readiness_rollup()` computes capability readiness including `external_only` detection on operational capabilities.
 - `collect_open_decisions()` aggregates structured `open_decisions` across all valid artifacts.
-- `build_visualization_graph()` builds the typed overview graph directly from live `pcomp_004` (`validate_workspace`, `parse_all_artifacts`) and `pcomp_005` (`build_trace_graph`, `compute_coverage_gaps`, `compute_stale_children`) results plus `open_decisions`.
+- `compute_delivery_progress()` combines topological `depends_on` waves, `code_paths`/`test_paths` presence, and optional `.specloom/progress.yaml` state and notes.
+- `build_visualization_graph()` builds the typed overview graph directly from live `pcomp_004` (`validate_workspace`, `parse_all_artifacts`) and `pcomp_005` (`build_trace_graph`, `compute_coverage_gaps`, `compute_stale_children`) results plus `open_decisions`, and attaches `deliveryState` and `deliveryNote` to `pcomp`/`fchain` nodes.
 - `export_stakeholder_report(options?)` supports `md` (default), `html`, `json`, and `all` formats, injecting escaped graph JSON into bundled `assets/specviz/template.html` and copying `assets/specviz/vendor/` beside the HTML output.
 
 ## Key Technical Decisions

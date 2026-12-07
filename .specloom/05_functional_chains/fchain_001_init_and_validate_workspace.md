@@ -3,7 +3,7 @@ id: fchain_001
 type: functional_chain
 title: Initialize Workspace and Validate Specification Integrity
 status: agreed
-agreed_hash: 4fe17ad116c1acd6d0672bd91ef62cb1ee3b96f79d0b8ed4e7bc48fc58508972
+agreed_hash: b6595962a265da545a3dd2052b9f187c2ee04a4a41236aa1ad8af17709c66bf8
 refinement_stage: physical_refined
 realizes:
   - sc_001
@@ -60,7 +60,7 @@ sequenceDiagram
 
 ## Verification Criteria
 - [ ] Calling `init_workspace` creates all five `.specloom/` phase folders, `schemas/`, and `skills/` idempotently without overwriting existing specifications.
-- [ ] Calling `validate_workspace` rejects malformed YAML frontmatter, duplicate IDs, broken references, and illegal BCE edges across all `sequenceDiagram` blocks using effective `pcomp` roles.
-- [ ] Advisory coverage gaps appear as warnings in default mode and fail under `--strict`, while dual-level refinement, sequence message-name, and `exchanges_with` advisories remain non-blocking.
+- [ ] Calling `validate_workspace` rejects malformed YAML frontmatter, duplicate IDs, broken references, invalid `.specloom/progress.yaml` (`invalid_progress_file`, `broken_progress_reference`), and illegal BCE edges across all `sequenceDiagram` blocks using effective `pcomp` roles.
+- [ ] Advisory coverage gaps appear as warnings in default mode and fail under `--strict`, while dual-level refinement, sequence message-name, `exchanges_with`, and `progress_missing_files` advisories remain non-blocking.
 - [ ] Passing `--lint` runs `lint_workspace` to report checklist counts outside 3–5, sentences above 25 words, and `.specloom/terms.yaml` term violations as non-blocking advisories.
 - [ ] Both `cli_check` and `specloom_check` return identical structured validation results.

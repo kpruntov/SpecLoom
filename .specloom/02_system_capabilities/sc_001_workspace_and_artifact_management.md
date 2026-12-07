@@ -3,7 +3,7 @@ id: sc_001
 type: system_capability
 title: Initialize Workspace and Validate Markdown-YAML Arcadia Artifacts
 status: agreed
-agreed_hash: 06a7186f22f770d5684ddaddcad94afb188502da67bdb24bc3d04aaa08c94724
+agreed_hash: dcd330348dc92ea097659df266d230f0944a12cdcb7c0790c99652cd2f9dd80b
 realizes:
   - oc_001
   - oc_006
@@ -46,11 +46,12 @@ Provides deterministic workspace scaffolding and local validation for all Markdo
 - A physical component's effective BCE roles are the union of `component_role` values of its `realizes` logical components (falling back to its own `component_role` when `realizes` is empty); an edge is legal when any role pair satisfies BCE rules.
 - Optional `open_decisions` (`{ id, owner, text }`) is supported on `oc`, `sc`, `lcomp`, and `pcomp` schemas, and optional `external_realizations` (`{ activity, actor }`) is supported on `oc`.
 - Hard validation failures occur only on malformed YAML/schema violations, duplicate IDs, broken references, overlapping `code_paths`, cycles, or illegal BCE sequence edges.
+- When optional `.specloom/progress.yaml` exists, validation checks it against `schemas/progress.schema.json` (`invalid_progress_file`, `broken_progress_reference`) and emits non-blocking `progress_missing_files` advisories when paths are missing.
 - Unlinked upstream capabilities emit advisory coverage gaps by default (failing only under `--strict`), while architectural advisories and `--lint` findings (criteria count outside 3–5, sentences above 25 words, `.specloom/terms.yaml` banned/preferred terms) are strictly advisory and never fail exit codes.
 
 ## System Acceptance Criteria
 - [ ] Initializing a repository creates the five Arcadia phase folders, schemas, and phase skills idempotently without destroying existing artifacts.
-- [ ] Validation rejects malformed frontmatter, duplicate IDs, broken references, and BCE sequence violations across all `sequenceDiagram` blocks using effective `pcomp` roles.
+- [ ] Validation rejects malformed frontmatter, duplicate IDs, broken references, invalid `.specloom/progress.yaml`, and BCE sequence violations without altering spec hashes.
 - [ ] Unlinked capabilities appear as advisory coverage gaps in default checks and fail only under `--strict`, while architectural advisories (refinement, message names, `exchanges_with` symmetry) remain non-blocking.
 - [ ] Running `check --lint` reports checklist counts outside 3–5, sentences exceeding 25 words, and `.specloom/terms.yaml` violations as non-blocking advisories.
 - [ ] Validation results derive deterministically from specification files on disk without manual index maintenance.

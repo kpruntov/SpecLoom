@@ -7,12 +7,15 @@ import { parse_spec_file } from '../domain/parser.js';
 import {
   type artifact_type,
   type coverage_gap,
+  type delivery_state,
   type handshake_result,
   type handshake_status,
   type init_result,
   type parsed_artifact,
   phase_alias_map,
   phase_directory_map,
+  type progress_entry,
+  type progress_load_result,
   required_headings_map,
   schema_filename_map,
   type upgrade_result,
@@ -23,6 +26,7 @@ import {
 import {
   load_bundled_schemas,
   load_bundled_skills,
+  path_exists,
   read_spec_files,
   resolve_package_root,
   write_spec_file,
@@ -347,6 +351,59 @@ export function lint_workspace(
   }
 
   return warnings;
+}
+
+const valid_delivery_states = new Set<delivery_state>([
+  'not_started',
+  'in_progress',
+  'implemented',
+  'verified',
+]);
+
+/**
+ * Loads optional `.specloom/progress.yaml` without throwing on missing or malformed files.
+ */
+export function load_progress_file(workspace_root: string): progress_load_result {
+  const rel_file = '.specloom/progress.yaml';
+  const abs_file = join(workspace_root, '.specloom', 'progress.yaml');
+  if (!existsSync(abs_file)) {
+    return { exists: false, file: rel_file, entries: {} };
+  }
+
+  let raw_data: unknown;
+  try {
+    const parsed = parse_yaml(readFileSync(abs_file, 'utf8'));
+    raw_data = parsed === null || parsed === undefined ? {} : parsed;
+  } catch (err) {
+    return {
+      exists: true,
+      file: rel_file,
+      entries: {},
+      parse_error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  const entries: Record<string, progress_entry> = {};
+  if (raw_data && typeof raw_data === 'object' && !Array.isArray(raw_data)) {
+    for (const [id, raw_val] of Object.entries(raw_data as Record<string, unknown>)) {
+      if (raw_val && typeof raw_val === 'object' && !Array.isArray(raw_val)) {
+        const obj = raw_val as { state?: unknown; note?: unknown };
+        if (typeof obj.state === 'string' && valid_delivery_states.has(obj.state as delivery_state)) {
+          entries[id] =
+            typeof obj.note === 'string' && obj.note.trim().length > 0
+              ? { state: obj.state as delivery_state, note: obj.note }
+              : { state: obj.state as delivery_state };
+        }
+      }
+    }
+  }
+
+  return {
+    exists: true,
+    file: rel_file,
+    entries,
+    raw_data,
+  };
 }
 
 /**
@@ -870,6 +927,82 @@ export function validate_workspace(
           code: 'dependency_cycle',
           message: `Cyclic depends_on detected: ${cycle}`,
         });
+      }
+    }
+  }
+
+  // Optional .specloom/progress.yaml validation and non-blocking file-presence advisories
+  const progress_file = load_progress_file(workspace_root);
+  if (progress_file.exists) {
+    if (progress_file.parse_error) {
+      errors.push({
+        file: progress_file.file,
+        code: 'invalid_progress_file',
+        message: `Failed to parse .specloom/progress.yaml: ${progress_file.parse_error}`,
+      });
+    } else {
+      const progress_schema =
+        schemas['progress.schema.json'] ?? load_bundled_schemas()['progress.schema.json'];
+      if (progress_schema) {
+        const progress_validator = ajv.compile(progress_schema);
+        if (!progress_validator(progress_file.raw_data)) {
+          const detail = (progress_validator.errors ?? [])
+            .map((err) => `${err.instancePath || '/'} ${err.message || 'invalid'}`.trim())
+            .join('; ');
+          errors.push({
+            file: progress_file.file,
+            code: 'invalid_progress_file',
+            message: detail || 'progress.yaml failed JSON schema validation',
+          });
+        }
+      }
+      if (
+        progress_file.raw_data &&
+        typeof progress_file.raw_data === 'object' &&
+        !Array.isArray(progress_file.raw_data)
+      ) {
+        for (const entry_id of Object.keys(progress_file.raw_data as Record<string, unknown>)) {
+          const art = artifact_by_id.get(entry_id);
+          if (!art || (art.type !== 'physical_component' && art.type !== 'functional_chain')) {
+            errors.push({
+              file: progress_file.file,
+              artifact_id: entry_id,
+              code: 'broken_progress_reference',
+              message: `Progress entry "${entry_id}" does not reference an existing physical_component or functional_chain`,
+            });
+            continue;
+          }
+          const entry = progress_file.entries[entry_id];
+          if (!entry) continue;
+          if (
+            art.type === 'physical_component' &&
+            (entry.state === 'implemented' || entry.state === 'verified')
+          ) {
+            const missing_cp = (art.frontmatter.code_paths ?? []).filter(
+              (cp) => !path_exists(workspace_root, cp),
+            );
+            if (missing_cp.length > 0) {
+              advisories.push({
+                file: progress_file.file,
+                artifact_id: entry_id,
+                code: 'progress_missing_files',
+                message: `${entry_id} is marked "${entry.state}" but code_paths are missing on disk: ${missing_cp.join(', ')}`,
+              });
+            }
+          } else if (art.type === 'functional_chain' && entry.state === 'verified') {
+            const missing_tp = (art.frontmatter.test_paths ?? []).filter(
+              (tp) => !path_exists(workspace_root, tp),
+            );
+            if (missing_tp.length > 0) {
+              advisories.push({
+                file: progress_file.file,
+                artifact_id: entry_id,
+                code: 'progress_missing_files',
+                message: `${entry_id} is marked "verified" but test_paths are missing on disk: ${missing_tp.join(', ')}`,
+              });
+            }
+          }
+        }
       }
     }
   }

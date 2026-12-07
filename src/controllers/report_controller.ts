@@ -15,9 +15,14 @@ import {
   resolve_package_root,
   write_spec_file,
 } from '../storage/workspace_store.js';
-import { build_trace_graph, is_oc_fully_external } from './graph_controller.js';
+import {
+  build_trace_graph,
+  is_oc_fully_external,
+} from './graph_controller.js';
 import { parse_all_artifacts } from './validation_controller.js';
 import { build_visualization_graph } from './viz_graph_builder.js';
+
+export { compute_delivery_progress } from './viz_graph_builder.js';
 
 /**
  * Computes functional chain verification readiness and rolls it up to system and operational capabilities.

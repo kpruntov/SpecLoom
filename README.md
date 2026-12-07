@@ -111,7 +111,7 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 | CLI Command (`specloom` / `loom`) | MCP Tool (`specloom-mcp`) | Purpose |
 | :--- | :--- | :--- |
 | `init` | `specloom_init` | Scaffold `.specloom/`, `schemas/`, and `skills/` idempotently |
-| `status [--decisions]` | `specloom_status` | Show handshake counts, drift, stale children, open decisions, and readiness |
+| `status [--decisions] [--progress]` | `specloom_status` | Show handshake counts, drift, stale children, open decisions, delivery waves, and readiness |
 | `check [--strict] [--lint]` | `specloom_check` | Validate schemas, one-way refs, dual-level sequences, and optional STE/glossary lint |
 | `context <id> [--format json\|md] [--slice <fchain_id>]` | `specloom_context` | Assemble a minimal, read-only `context_pack` for an agent |
 | `impact <id>` | `specloom_impact` | Compute upstream/downstream blast radius and mapped files |
@@ -136,6 +136,16 @@ SpecLoom (`v6.x` on npm) keeps the core V-Model and MBSE/Arcadia discipline whil
 | **Model Steering** | 19 MCP tools + 16 monolithic MCP prompts | **9 stateless CLI/MCP tools** + portable `SKILL.md` skills | Works across any AI harness without prompt lock-in or context dilution. |
 
 *(Backwards-compatible `loom` and `loom-server` binary aliases remain available alongside `specloom` and `specloom-mcp`.)*
+
+---
+
+## What's New in v6.2.0
+
+* **Optional `.specloom/progress.yaml`:** Track coarse delivery states (`not_started`, `in_progress`, `implemented`, `verified`) plus optional 1-line handoff `note` entries per `pcomp_*` and `fchain_*` without altering `.specloom/01..05/` specs or `agreed_hash`.
+* **Topological `depends_on` Waves & Status:** `specloom status --progress` (along with `delivery_progress` in `specloom_status` and a compact summary in default `specloom status`) computes ordered implementation waves from `pcomp.depends_on`, checks on-disk `code_paths`/`test_paths` presence, and highlights `blocked_by` dependencies.
+* **Validation & Context Surfacing:** `specloom check` validates `.specloom/progress.yaml` against `schemas/progress.schema.json` (`invalid_progress_file`, `broken_progress_reference`, non-blocking `progress_missing_files`), and `specloom context` appends a `## Delivery Progress` section.
+* **Interactive HTML Delivery View:** `specloom export --format html` now shows bottom-right delivery state badges on graph cards, a **Delivery** stat card with a segmented bar in the summary band, a dedicated `#delivery` section listing topological waves and functional chains, and delivery status in the list view and side panel.
+* **Non-Breaking Upgrade from v6.1.0:** Zero breaking changes to `.specloom/` specs or existing CLI/MCP contracts; run `specloom upgrade` in a workspace to refresh `schemas/progress.schema.json` and `skills/orchestrator/SKILL.md`.
 
 ---
 

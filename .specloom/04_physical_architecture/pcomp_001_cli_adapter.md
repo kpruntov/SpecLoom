@@ -3,7 +3,7 @@ id: pcomp_001
 type: physical_component
 title: CLI Adapter
 status: agreed
-agreed_hash: 332009d9917609434283a14f41f0b71e8343556ddc7d08629d44093da3db36fc
+agreed_hash: d68ad125d70bc8da47a001ff7487ae500d920b48c972e3212a6fe6263cf2b843
 pcomp_type: behavioral
 component_role: interface
 realizes:
@@ -44,7 +44,7 @@ Exposes commands `init`, `status`, `check`, `context`, `impact`, `handshake`, `e
 - `handshake` supports `--dry-run`, `--yes`, exact `--phase` values documented in `--help`, and interactive confirmation when matching multiple artifacts on a TTY.
 - `context <id>` accepts `--slice <fchain_id>` to scope attached chain tests and verification criteria.
 - `check` supports `--lint` (documented in `--help` as advisory STE sentence length, criteria count, and `.specloom/terms.yaml` glossary lint) and formats architectural advisories and lint warnings.
-- `status` formats `"chains with test files"` counts, lists agreed downstream children whose upstream parent is `modified`, supports `--decisions` to group structured `open_decisions` by owner, and displays `external_only` operational capabilities cleanly.
+- `status` formats `"chains with test files"` counts, lists agreed downstream children whose upstream parent is `modified`, supports `--decisions` to group structured `open_decisions` by owner, displays `external_only` operational capabilities cleanly, and supports `--progress` to print topological `depends_on` waves, file presence, `blocked_by`, and `.specloom/progress.yaml` states/notes (with compact progress shown in default `status`).
 - `export` accepts `--format md|html|json|all` (default `md`), `--out <path>`, and `--json-out <path>`.
 
 ## Key Technical Decisions

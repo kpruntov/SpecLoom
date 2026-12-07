@@ -2,9 +2,13 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compute_coverage_gaps } from '../src/controllers/graph_controller.js';
+import {
+  compute_coverage_gaps,
+  compute_dependency_waves,
+} from '../src/controllers/graph_controller.js';
 import {
   collect_open_decisions,
+  compute_delivery_progress,
   compute_readiness_rollup,
   export_stakeholder_report,
 } from '../src/controllers/report_controller.js';
@@ -543,5 +547,95 @@ sequenceDiagram
       true,
     );
     expect(defect_graph.staleChildren.map((s) => s.id)).toEqual(['sc_001']);
+  });
+
+  it('computes topological depends_on waves and merges optional .specloom/progress.yaml into status and viz graph', () => {
+    const repo_root = resolve(process.cwd());
+    const waves = compute_dependency_waves(repo_root);
+    const wave_by_id = new Map<string, number>();
+    for (const w of waves) {
+      for (const id of w.pcomp_ids) wave_by_id.set(id, w.wave);
+    }
+
+    // pcomp_003 (Wave 0) -> pcomp_004 -> pcomp_005 -> pcomp_001/pcomp_002
+    expect(wave_by_id.get('pcomp_003')).toBe(0);
+    expect(wave_by_id.get('pcomp_004')!).toBeGreaterThan(wave_by_id.get('pcomp_003')!);
+    expect(wave_by_id.get('pcomp_005')!).toBeGreaterThan(wave_by_id.get('pcomp_004')!);
+    expect(wave_by_id.get('pcomp_001')!).toBeGreaterThan(wave_by_id.get('pcomp_005')!);
+    expect(wave_by_id.get('pcomp_002')!).toBeGreaterThan(wave_by_id.get('pcomp_005')!);
+    expect(wave_by_id.has('pcomp_009')).toBe(false);
+
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    cpSync(join(repo_root, 'schemas'), join(temp_ws, 'schemas'), { recursive: true });
+    cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
+    cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
+
+    writeFileSync(
+      join(temp_ws, '.specloom', 'progress.yaml'),
+      `pcomp_003:
+  state: verified
+  note: "Store complete"
+pcomp_004:
+  state: in_progress
+  note: "Resuming progress checks"
+fchain_001:
+  state: implemented
+`,
+      'utf8',
+    );
+
+    const summary = compute_delivery_progress(temp_ws);
+    expect(summary.has_progress_file).toBe(true);
+    expect(summary.pcomp_counts.verified).toBe(1);
+    expect(summary.pcomp_counts.in_progress).toBe(1);
+    expect(summary.fchain_counts.implemented).toBe(1);
+
+    const pcomp_005 = summary.physical_components.find((p) => p.id === 'pcomp_005')!;
+    expect(pcomp_005.blocked_by).toEqual(['pcomp_004']);
+
+    const report = validate_workspace(temp_ws);
+    const rollup = compute_readiness_rollup(temp_ws);
+    const progress_text = format_status_summary(report, rollup, [], [], {
+      progress_only: true,
+      delivery_progress: summary,
+    });
+    expect(progress_text).toContain('Dependency Waves (by pcomp.depends_on):');
+    expect(progress_text).toContain('pcomp_004 [in_progress]');
+    expect(progress_text).toContain('note: Resuming progress checks');
+    expect(progress_text).toContain('blocked_by=[pcomp_004]');
+
+    const default_status_text = format_status_summary(report, rollup, [], [], {
+      delivery_progress: summary,
+    });
+    expect(default_status_text).toContain('Delivery Progress (.specloom/progress.yaml):');
+    expect(default_status_text).toContain('pcomp_004 [in_progress]: Resuming progress checks');
+
+    const mcp_status = execute_mcp_tool('specloom_status', { dir: temp_ws });
+    expect(mcp_status.is_error).toBe(false);
+    expect(JSON.parse(mcp_status.text).delivery_progress.pcomp_counts.verified).toBe(1);
+
+    const graph = build_visualization_graph(temp_ws);
+    const p4_node = graph.nodes.find((n) => n.id === 'pcomp_004')!;
+    const f1_node = graph.nodes.find((n) => n.id === 'fchain_001')!;
+    expect(p4_node.deliveryState).toBe('in_progress');
+    expect(p4_node.deliveryNote).toBe('Resuming progress checks');
+    expect(f1_node.deliveryState).toBe('implemented');
+
+    expect(graph.deliveryProgress.has_progress_file).toBe(true);
+    expect(graph.deliveryProgress.waves.length).toBeGreaterThan(0);
+    expect(graph.deliveryProgress.pcomp_counts.verified).toBe(1);
+    expect(graph.deliveryProgress.pcomp_counts.in_progress).toBe(1);
+    expect(graph.deliveryProgress.fchain_counts.implemented).toBe(1);
+
+    const exported = export_stakeholder_report(temp_ws, {
+      format: 'html',
+      out: 'docs/overview_progress.html',
+    });
+    const html = readFileSync(exported.html_path!, 'utf8');
+    expect(html).toContain('id="delivery"');
+    expect(html).toContain('renderDelivery');
+    expect(html).toContain('"deliveryProgress"');
+    expect(html).toContain('Resuming progress checks');
   });
 });

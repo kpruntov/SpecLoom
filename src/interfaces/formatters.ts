@@ -1,4 +1,5 @@
 import {
+  type delivery_progress_summary,
   type export_result,
   type handshake_result,
   type impact_report,
@@ -101,15 +102,72 @@ function format_grouped_open_decisions(open_decisions: open_decision_record[]): 
   return lines;
 }
 
+function format_delivery_counts(counts: Record<'not_started' | 'in_progress' | 'implemented' | 'verified', number>): string {
+  return `not_started=${counts.not_started}, in_progress=${counts.in_progress}, implemented=${counts.implemented}, verified=${counts.verified}`;
+}
+
+/**
+ * Formats topological `depends_on` build waves, file presence, and optional `.specloom/progress.yaml` state.
+ */
+export function format_delivery_progress(summary: delivery_progress_summary): string {
+  const lines: string[] = [];
+  lines.push(
+    `Delivery Progress (${summary.has_progress_file ? '.specloom/progress.yaml' : 'derived from files and depends_on'})`,
+  );
+  lines.push(`  Physical components: ${format_delivery_counts(summary.pcomp_counts)}`);
+  lines.push(`  Functional chains: ${format_delivery_counts(summary.fchain_counts)}`);
+  lines.push('');
+  lines.push('Dependency Waves (by pcomp.depends_on):');
+
+  const pcomp_by_id = new Map(summary.physical_components.map((p) => [p.id, p]));
+  for (const wave of summary.waves) {
+    lines.push(`  Wave ${wave.wave}:`);
+    for (const pid of wave.pcomp_ids) {
+      const item = pcomp_by_id.get(pid);
+      if (!item) continue;
+      const present = item.code_paths.length - item.missing_code_paths.length;
+      const blocked =
+        item.blocked_by.length > 0 ? ` | blocked_by=[${item.blocked_by.join(', ')}]` : '';
+      const note = item.note ? ` | note: ${item.note}` : '';
+      lines.push(
+        `    - ${item.id} [${item.state}] code=${present}/${item.code_paths.length}${blocked}${note} | ${item.title}`,
+      );
+    }
+  }
+
+  if (summary.functional_chains.length > 0) {
+    lines.push('');
+    lines.push('Functional Chains:');
+    for (const fc of summary.functional_chains) {
+      const present = fc.test_paths.length - fc.missing_test_paths.length;
+      const blocked =
+        fc.blocked_by.length > 0 ? ` | blocked_by=[${fc.blocked_by.join(', ')}]` : '';
+      const note = fc.note ? ` | note: ${fc.note}` : '';
+      lines.push(
+        `  - ${fc.id} [${fc.state}] (${fc.refinement_stage}) tests=${present}/${fc.test_paths.length}${blocked}${note} | ${fc.title}`,
+      );
+    }
+  }
+
+  return lines.join('\n');
+}
+
 export function format_status_summary(
   report: validation_report,
   rollup: readiness_rollup,
   stale_children: stale_child_entry[] = [],
   open_decisions: open_decision_record[] = [],
-  options: { decisions_only?: boolean } = {},
+  options: {
+    decisions_only?: boolean;
+    progress_only?: boolean;
+    delivery_progress?: delivery_progress_summary;
+  } = {},
 ): string {
   if (options.decisions_only) {
     return format_grouped_open_decisions(open_decisions).join('\n');
+  }
+  if (options.progress_only && options.delivery_progress) {
+    return format_delivery_progress(options.delivery_progress);
   }
 
   const lines: string[] = [];
@@ -142,6 +200,22 @@ export function format_status_summary(
     lines.push('Missing Test Files:');
     for (const fc of chains_with_missing_tests) {
       lines.push(`  - ${fc.id} (${fc.refinement_stage}): ${fc.missing_test_paths.join(', ')}`);
+    }
+  }
+  if (options.delivery_progress?.has_progress_file) {
+    const dp = options.delivery_progress;
+    lines.push('');
+    lines.push('Delivery Progress (.specloom/progress.yaml):');
+    lines.push(`  - Physical components: ${format_delivery_counts(dp.pcomp_counts)}`);
+    lines.push(`  - Functional chains: ${format_delivery_counts(dp.fchain_counts)}`);
+    const active = [
+      ...dp.physical_components.filter((p) => p.state === 'in_progress'),
+      ...dp.functional_chains.filter((f) => f.state === 'in_progress'),
+    ];
+    for (const item of active) {
+      lines.push(
+        item.note ? `  - ${item.id} [in_progress]: ${item.note}` : `  - ${item.id} [in_progress]`,
+      );
     }
   }
   if (stale_children.length > 0) {

@@ -16,6 +16,7 @@ import {
 } from '../controllers/graph_controller.js';
 import {
   collect_open_decisions,
+  compute_delivery_progress,
   compute_readiness_rollup,
   export_stakeholder_report,
 } from '../controllers/report_controller.js';
@@ -136,23 +137,36 @@ export function create_cli_program(): Command {
 
   program
     .command('status')
-    .description('Show phase handshake counts, drift, stale children, open decisions, and mission verification readiness')
+    .description(
+      'Show phase handshake counts, drift, stale children, open decisions, delivery waves, and readiness',
+    )
     .option('--decisions', 'Display structured open_decisions grouped by owner team')
-    .action((cmd_opts: { decisions?: boolean }) => {
+    .option(
+      '--progress',
+      'Show topological depends_on build waves, file presence, and .specloom/progress.yaml delivery state',
+    )
+    .action((cmd_opts: { decisions?: boolean; progress?: boolean }) => {
       const workspace_root = get_workspace_root(program);
       const coverage_gaps = compute_coverage_gaps(workspace_root);
       const report = validate_workspace(workspace_root, { coverage_gaps });
       const rollup = compute_readiness_rollup(workspace_root);
       const stale_children = compute_stale_children(workspace_root);
       const open_decisions = collect_open_decisions(workspace_root);
+      const delivery_progress = compute_delivery_progress(workspace_root);
       if (is_json_mode(program)) {
         console.log(
-          JSON.stringify({ report, rollup, stale_children, open_decisions }, null, 2),
+          JSON.stringify(
+            { report, rollup, stale_children, open_decisions, delivery_progress },
+            null,
+            2,
+          ),
         );
       } else {
         console.log(
           format_status_summary(report, rollup, stale_children, open_decisions, {
             decisions_only: cmd_opts.decisions === true,
+            progress_only: cmd_opts.progress === true,
+            delivery_progress,
           }),
         );
       }

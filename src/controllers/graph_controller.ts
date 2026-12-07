@@ -1,5 +1,6 @@
 import {
   type coverage_gap,
+  type dependency_wave,
   type impact_report,
   type parsed_artifact,
   type stale_child_entry,
@@ -283,4 +284,62 @@ export function compute_stale_children(workspace_root: string): stale_child_entr
   }
 
   return stale_children.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Computes topological build waves across behavioral `physical_component` artifacts ordered by `depends_on`.
+ */
+export function compute_dependency_waves(workspace_root: string): dependency_wave[] {
+  const graph = build_trace_graph(workspace_root);
+  const behavioral_pcomps = Object.values(graph.artifact_by_id)
+    .filter((a) => a.type === 'physical_component' && a.frontmatter.pcomp_type !== 'node')
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const behavioral_ids = new Set(behavioral_pcomps.map((p) => p.id));
+  const in_degree = new Map<string, number>();
+  const dependents_of = new Map<string, string[]>();
+
+  for (const pcomp of behavioral_pcomps) {
+    const deps = (pcomp.frontmatter.depends_on ?? []).filter((d) => behavioral_ids.has(d));
+    const unique_deps = [...new Set(deps)];
+    in_degree.set(pcomp.id, unique_deps.length);
+    for (const dep_id of unique_deps) {
+      const list = dependents_of.get(dep_id) ?? [];
+      list.push(pcomp.id);
+      dependents_of.set(dep_id, list);
+    }
+  }
+
+  const waves: dependency_wave[] = [];
+  const placed = new Set<string>();
+  let ready = behavioral_pcomps
+    .filter((p) => (in_degree.get(p.id) ?? 0) === 0)
+    .map((p) => p.id)
+    .sort();
+
+  while (ready.length > 0) {
+    waves.push({ wave: waves.length, pcomp_ids: ready });
+    for (const id of ready) placed.add(id);
+    const next_ready: string[] = [];
+    for (const id of ready) {
+      for (const dependent of dependents_of.get(id) ?? []) {
+        const remaining = (in_degree.get(dependent) ?? 0) - 1;
+        in_degree.set(dependent, remaining);
+        if (remaining === 0 && !placed.has(dependent)) {
+          next_ready.push(dependent);
+        }
+      }
+    }
+    ready = next_ready.sort();
+  }
+
+  const cyclic_leftovers = behavioral_pcomps
+    .map((p) => p.id)
+    .filter((id) => !placed.has(id))
+    .sort();
+  if (cyclic_leftovers.length > 0) {
+    waves.push({ wave: waves.length, pcomp_ids: cyclic_leftovers });
+  }
+
+  return waves;
 }

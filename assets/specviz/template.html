@@ -57,6 +57,10 @@
   .pill.bad { color: var(--rust); border-color: var(--rust); background: rgba(176,74,63,0.08); }
   .pill.agreed { color: var(--olive); border-color: var(--olive); background: rgba(120,140,93,0.10); }
   .pill.modified { color: var(--rust); border-color: var(--rust); background: rgba(176,74,63,0.08); }
+  .pill.verified { color: var(--olive); border-color: var(--olive); background: rgba(120,140,93,0.10); }
+  .pill.implemented { color: var(--slate); border-color: var(--slate); background: rgba(20,20,19,0.08); }
+  .pill.in_progress { color: #8A3F25; border-color: var(--clay); background: rgba(217,119,87,0.12); }
+  .pill.not_started { color: var(--gray-500); border-color: var(--gray-300); background: var(--gray-100); }
   .pill.small { font-size: 10px; padding: 0 7px; letter-spacing: 0.04em; }
   header nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   header nav a {
@@ -72,7 +76,7 @@
   hr.rule { border: none; border-top: 1px solid var(--gray-300); margin: 8px 0 22px; }
 
   /* ---------- summary band ---------- */
-  .summary-band { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .summary-band { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
   @media (max-width: 820px) { .summary-band { grid-template-columns: repeat(2, 1fr); } }
   .stat-card { background: var(--white); border: var(--border); border-radius: var(--radius-panel); padding: 18px 22px 16px; }
   .stat-card .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-500); }
@@ -153,6 +157,10 @@
   }
   .node .gaps { position: absolute; left: 10px; bottom: 5px; display: flex; gap: 5px; font-family: var(--mono); font-size: 10px; color: var(--rust); }
   .node .gaps span { border: 1px dashed var(--rust); border-radius: 4px; padding: 0 4px; line-height: 14px; background: rgba(176,74,63,0.05); }
+  .node .dbadge { position: absolute; right: 10px; bottom: 5px; font-family: var(--mono); font-size: 9.5px; line-height: 14px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--gray-300); background: var(--gray-100); color: var(--gray-700); pointer-events: none; }
+  .node .dbadge.verified { color: var(--olive); border-color: var(--olive); background: rgba(120,140,93,0.12); }
+  .node .dbadge.implemented { color: var(--slate); border-color: var(--slate); background: rgba(20,20,19,0.08); }
+  .node .dbadge.in_progress { color: #8A3F25; border-color: var(--clay); background: rgba(217,119,87,0.14); }
   .node.mini { padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px; border-left-width: 5px; }
   .node.mini .nid { color: var(--slate); }
   .node.mini .gdot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--rust); }
@@ -281,8 +289,16 @@
   td.none { color: var(--gray-300); }
   td.num { font-family: var(--mono); }
 
-  /* ---------- decisions + report ---------- */
+  /* ---------- decisions + report + delivery ---------- */
   .rows { background: var(--white); border: var(--border); border-radius: var(--radius-panel); overflow: hidden; }
+  .delivery-group { margin-bottom: 14px; }
+  .delivery-group-head { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); padding: 7px 18px; border-top: 1px solid var(--gray-300); border-bottom: 1px solid var(--gray-300); display: flex; justify-content: space-between; align-items: center; }
+  .delivery-group-head:first-child { border-top: 0; }
+  .row.delivery { grid-template-columns: 96px 112px minmax(0, 1fr) auto; align-items: center; }
+  @media (max-width: 760px) { .row.delivery { grid-template-columns: 96px minmax(0, 1fr); } }
+  .delivery-meta { font-family: var(--mono); font-size: 11.5px; color: var(--gray-500); white-space: nowrap; text-align: right; }
+  .delivery-note { display: block; font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+  .delivery-blocked { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; font-size: 11.5px; color: var(--rust); }
   .row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; padding: 11px 18px; border-top: 1px solid var(--gray-100); align-items: baseline; }
   .row:first-child { border-top: 0; }
   .row .what { font-size: 13.5px; color: var(--gray-700); }
@@ -371,6 +387,7 @@
     <nav>
       <a href="#trace">Traceability</a>
       <a href="#coverage">Coverage</a>
+      <a href="#delivery">Delivery</a>
       <a href="#links">Component links</a>
       <a href="#actors">Actors</a>
       <a href="#xref">Cross-references</a>
@@ -401,6 +418,7 @@
           <span><i class="chip agreed"></i> agreed</span>
           <span><i class="chip"></i> draft</span>
           <span><i class="chip modified"></i> modified since agreement</span>
+          <span><span class="pill small verified">verified</span> delivery state (bottom-right)</span>
           <span><i class="line"></i> realizes / exercises / executes</span>
           <span><i class="line dash"></i> mentioned in the text</span>
           <span><i class="line hot"></i> selected lineage</span>
@@ -422,6 +440,13 @@
     <p class="section-lead">How many linked artifacts each capability has in every phase. A red 0 means the phase has started elsewhere but this capability has no link into it. A grey dot means the phase has no artifacts yet.</p>
     <hr class="rule">
     <div class="panel" id="coverage-table"></div>
+  </section>
+
+  <section id="delivery">
+    <h2>Delivery</h2>
+    <p class="section-lead">Implementation waves derived from <code>pcomp.depends_on</code>, on-disk code/test presence, and optional <code>.specloom/progress.yaml</code> states.</p>
+    <hr class="rule">
+    <div id="delivery-content"></div>
   </section>
 
   <section id="links">
@@ -562,6 +587,24 @@ function renderStats() {
     card(G.openDecisions.length ? 'bad' : 'ok', 'Open decisions', [String(G.openDecisions.length)],
       `across ${plural(new Set(G.openDecisions.map((d) => d.id)).size, 'artifact')}`),
   );
+  if (G.deliveryProgress?.has_progress_file) {
+    const dp = G.deliveryProgress;
+    const pTotal = dp.physical_components.length;
+    const fTotal = dp.functional_chains.length;
+    const dTotal = Math.max(1, pTotal + fTotal);
+    const verified = dp.pcomp_counts.verified + dp.fchain_counts.verified;
+    const implemented = dp.pcomp_counts.implemented + dp.fchain_counts.implemented;
+    const inProgress = dp.pcomp_counts.in_progress + dp.fchain_counts.in_progress;
+    document.getElementById('stats').append(
+      card(verified === pTotal + fTotal && pTotal + fTotal > 0 ? 'ok' : '', 'Delivery',
+        [String(verified), h('small', {}, ` / ${pTotal + fTotal}`)],
+        `${dp.pcomp_counts.verified}/${pTotal} modules · ${dp.fchain_counts.verified}/${fTotal} chains verified`,
+        h('div', { class: 'bar' },
+          verified ? h('i', { style: `width:${(verified / dTotal) * 100}%;background:var(--olive)`, title: `verified: ${verified}` }) : null,
+          implemented ? h('i', { style: `width:${(implemented / dTotal) * 100}%;background:var(--slate)`, title: `implemented: ${implemented}` }) : null,
+          inProgress ? h('i', { style: `width:${(inProgress / dTotal) * 100}%;background:var(--clay)`, title: `in_progress: ${inProgress}` }) : null)),
+    );
+  }
 }
 
 /* ---------- graph ---------- */
@@ -664,16 +707,18 @@ function renderBoard() {
     const p = pos.get(n.id);
     const pick = (e) => { e.stopPropagation(); select(state.sel === n.id ? null : n.id); };
     const gapText = n.gaps.length ? ` · missing: ${n.gaps.join(', ')}` : '';
+    const deliveryText = n.deliveryState ? ` · delivery: ${n.deliveryState}${n.deliveryNote ? ` (${n.deliveryNote})` : ''}` : '';
     board.append(h('div', { class: `node ${n.status}${p.mini ? ' mini' : ''}`, id: `node-${n.id}`, tabindex: 0, role: 'button', 'data-id': n.id,
       style: `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`,
-      title: `${n.id} · ${n.title} (${n.status})${gapText}`,
+      title: `${n.id} · ${n.title} (${n.status})${gapText}${deliveryText}`,
       onclick: pick,
       onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } } },
     p.mini
       ? [h('span', { class: 'nid' }, n.id.split('_')[1] ?? n.id), n.gaps.length ? h('i', { class: 'gdot' }) : null]
       : [h('div', { class: 'top' }, h('span', { class: 'nid' }, n.id), h('span', { class: `pill small ${n.status}` }, n.status)),
         h('div', { class: 'ntitle' }, n.title),
-        n.gaps.length ? h('div', { class: 'gaps' }, n.gaps.map((g) => h('span', {}, `no ${g}`))) : null]));
+        n.gaps.length ? h('div', { class: 'gaps' }, n.gaps.map((g) => h('span', {}, `no ${g}`))) : null,
+        n.deliveryState && n.deliveryState !== 'not_started' ? h('span', { class: `dbadge ${n.deliveryState}` }, n.deliveryState) : null]));
   }
   renderFitNote(auto);
 }
@@ -815,6 +860,7 @@ function renderList() {
       h('td', { class: 'lup' }, up.length > 4 ? `${up.length} links` : h('div', { class: 'tags' }, up.map((id) => withStop(idChip(id))))),
       h('td', { class: 'ln', title: 'Artifacts that realize this one' }, down.length ? `↓ ${down.length}` : ''),
       h('td', { class: 'lflags' },
+        n.deliveryState ? h('span', { class: `flag${n.deliveryState === 'verified' ? '' : ' q'}`, title: n.deliveryNote ?? `Delivery: ${n.deliveryState}` }, n.deliveryState) : null,
         n.gaps.map((g) => h('span', { class: 'flag gap', title: `No ${PHASE_LABEL[g].toLowerCase()} yet` }, `no ${g}`)),
         n.missingTests.length ? h('span', { class: 'flag gap', title: n.missingTests.join('\n') }, `${n.missingTests.length} tests missing`) : null,
         n.openDecisions.length ? h('span', { class: 'flag q', title: 'Open decisions in the text' }, `${n.openDecisions.length} open`) : null,
@@ -877,6 +923,12 @@ function renderPanel(n) {
       n.diagrams ? h('button', { class: 'btn', onclick: () => openReader(n.id, { diagrams: true }) }, `Diagrams · ${n.diagrams}`) : null),
     n.drifted ? h('p', { class: 'gap-note' }, 'The content no longer matches its agreed hash. Check the impact with specloom impact, then sign off again with specloom handshake.') : null,
     n.summary ? h('p', {}, n.summary) : null);
+
+  if (n.deliveryState) {
+    add(h('h4', {}, 'Delivery progress'),
+      h('div', { class: 'meta' }, h('span', { class: `pill ${n.deliveryState === 'verified' ? 'ok' : ''}` }, n.deliveryState)),
+      n.deliveryNote ? h('div', { class: 'quiet' }, n.deliveryNote) : null);
+  }
 
   let direct = 0;
   for (const [kind, outLabel, inLabel] of [['realizes', 'Realizes', 'Realized by'], ['exercises', 'Exercises', 'Exercised by'], ['executes', 'Executes via', 'Executed by']]) {
@@ -945,6 +997,61 @@ function renderCoverage() {
       }));
   });
   document.getElementById('coverage-table').append(h('table', { class: 'grid' }, h('thead', {}, head), h('tbody', {}, body)));
+}
+
+/* ---------- delivery ---------- */
+function renderDelivery() {
+  const host = document.getElementById('delivery-content');
+  const dp = G.deliveryProgress;
+  if (!dp || (!dp.physical_components.length && !dp.functional_chains.length)) {
+    host.append(h('div', { class: 'rows' }, h('div', { class: 'empty-note' }, 'No behavioral physical components or functional chains yet.')));
+    return;
+  }
+  if (!dp.has_progress_file) {
+    host.append(h('p', { class: 'quiet', style: 'margin:0 0 12px' },
+      'No .specloom/progress.yaml found — showing derived dependency waves and on-disk code/test presence. Add .specloom/progress.yaml to track in_progress, implemented, and verified states.'));
+  }
+  const pcompMap = new Map(dp.physical_components.map((p) => [p.id, p]));
+  if (dp.waves.length) {
+    const waveBox = h('div', { class: 'rows delivery-group' });
+    for (const w of dp.waves) {
+      waveBox.append(h('div', { class: 'delivery-group-head' },
+        h('span', {}, `Wave ${w.wave}`),
+        h('span', {}, plural(w.pcomp_ids.length, 'module'))));
+      for (const pid of w.pcomp_ids) {
+        const p = pcompMap.get(pid);
+        if (!p) continue;
+        const present = p.code_paths.length - p.missing_code_paths.length;
+        waveBox.append(h('div', { class: 'row delivery' },
+          h('div', {}, idChip(p.id)),
+          h('div', {}, h('span', { class: `pill small ${p.state}` }, p.state)),
+          h('div', { class: 'what' },
+            p.title,
+            p.note ? h('span', { class: 'delivery-note' }, p.note) : null,
+            p.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), p.blocked_by.map(idChip)) : null),
+          h('div', { class: 'delivery-meta' }, `code ${present}/${p.code_paths.length}`)));
+      }
+    }
+    host.append(waveBox);
+  }
+  if (dp.functional_chains.length) {
+    const chainBox = h('div', { class: 'rows delivery-group' },
+      h('div', { class: 'delivery-group-head' },
+        h('span', {}, 'Functional chains'),
+        h('span', {}, `${dp.fchain_counts.verified}/${dp.functional_chains.length} verified`)));
+    for (const fc of dp.functional_chains) {
+      const present = fc.test_paths.length - fc.missing_test_paths.length;
+      chainBox.append(h('div', { class: 'row delivery' },
+        h('div', {}, idChip(fc.id)),
+        h('div', {}, h('span', { class: `pill small ${fc.state}` }, fc.state)),
+        h('div', { class: 'what' },
+          fc.title,
+          fc.note ? h('span', { class: 'delivery-note' }, fc.note) : null,
+          fc.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), fc.blocked_by.map(idChip)) : null),
+        h('div', { class: 'delivery-meta' }, `${fc.refinement_stage} · tests ${present}/${fc.test_paths.length}`)));
+    }
+    host.append(chainBox);
+  }
 }
 
 /* ---------- actors ---------- */
@@ -1080,11 +1187,11 @@ function renderReport() {
   const drift = G.nodes.filter((n) => n.status === 'modified');
   const stale = G.staleChildren ?? [];
   const rows = [
-    check('Files and fields', by('parse_error', 'schema_validation_failed', 'missing_schema', 'wrong_phase_directory', 'duplicate_id', 'unsupported_yaml'), 'Every file has valid frontmatter, a unique id, and sits in the right phase folder.'),
-    check('References resolve', by('broken_reference'), 'Every realizes, exercises, and executes link names an artifact of the right type.'),
+    check('Files and fields', by('parse_error', 'schema_validation_failed', 'missing_schema', 'wrong_phase_directory', 'duplicate_id', 'unsupported_yaml', 'invalid_progress_file'), 'Every file has valid frontmatter, a unique id, and sits in the right phase folder.'),
+    check('References resolve', by('broken_reference', 'broken_progress_reference'), 'Every realizes, exercises, and executes link names an artifact of the right type.'),
     check('No cycles', by('dependency_cycle'), 'The lineage has no loop.'),
     check('Sequence diagrams & code paths', by('unknown_sequence_participant', 'undeclared_sequence_participant', 'bce_connectivity_violation', 'mixed_sequence_level', 'empty_sequence_diagram', 'overlapping_code_path', 'missing_heading'), 'All sequence diagrams satisfy BCE rules and physical code_paths are disjoint.'),
-    check('Architectural advisories', by('unknown_sequence_message', 'unrealized_logical_component', 'unlisted_physical_component', 'unused_physical_component', 'unmapped_logical_edge', 'asymmetric_exchanges_with', 'undeclared_logical_exchange', 'unused_logical_exchange'), 'Sequence messages, refinements, and logical exchanges align.', 'warn'),
+    check('Architectural advisories', by('unknown_sequence_message', 'unrealized_logical_component', 'unlisted_physical_component', 'unused_physical_component', 'unmapped_logical_edge', 'asymmetric_exchanges_with', 'undeclared_logical_exchange', 'unused_logical_exchange', 'progress_missing_files'), 'Sequence messages, refinements, and logical exchanges align.', 'warn'),
     check('Text references resolve', by('prose_broken_reference'), 'Every id named in the text exists.', 'warn'),
     drift.length
       ? h('div', { class: 'row check' },
@@ -1364,6 +1471,7 @@ renderStats();
 wire();
 renderAll();
 renderCoverage();
+renderDelivery();
 renderLinks();
 renderActors();
 renderXref();

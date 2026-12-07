@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "delivery_progress",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^(pcomp|fchain)_[0-9]{3}$": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "implemented", "verified"],
+          "description": "Coarse delivery state for a physical component or functional chain."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional short handoff note for resuming work in a later session."
+        }
+      }
+    }
+  }
+}

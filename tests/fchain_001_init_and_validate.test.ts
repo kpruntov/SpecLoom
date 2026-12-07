@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -933,5 +934,67 @@ sequenceDiagram
     expect(multi_err_codes.has('bce_connectivity_violation')).toBe(true);
     expect(multi_err_codes.has('mixed_sequence_level')).toBe(true);
     expect(multi_err_report.advisories.some((a) => a.code === 'unmapped_logical_edge')).toBe(true);
+  });
+
+  it('validates optional .specloom/progress.yaml without altering spec hashes and flags schema/reference/missing-file issues', () => {
+    const root = make_temp_dir();
+    init_workspace(root);
+    expect(existsSync(join(root, 'schemas/progress.schema.json'))).toBe(true);
+
+    const repo_root = resolve(process.cwd());
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    cpSync(join(repo_root, 'schemas'), join(temp_ws, 'schemas'), { recursive: true });
+    cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
+    cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
+    cpSync(join(repo_root, 'assets'), join(temp_ws, 'assets'), { recursive: true });
+    cpSync(join(repo_root, 'skills'), join(temp_ws, 'skills'), { recursive: true });
+    writeFileSync(join(temp_ws, 'package.json'), '{"name":"tmp"}\n', 'utf8');
+    writeFileSync(join(temp_ws, 'tsconfig.json'), '{}\n', 'utf8');
+    writeFileSync(join(temp_ws, 'vitest.config.ts'), 'export default {};\n', 'utf8');
+
+    const progress_path = join(temp_ws, '.specloom', 'progress.yaml');
+    writeFileSync(
+      progress_path,
+      `pcomp_003:
+  state: verified
+  note: "Storage layer complete"
+fchain_001:
+  state: implemented
+`,
+      'utf8',
+    );
+    const valid_report = validate_workspace(temp_ws);
+    expect(valid_report.errors).toEqual([]);
+    expect(valid_report.drift_ids).toEqual([]);
+
+    // Invalid schema entry triggers invalid_progress_file
+    writeFileSync(progress_path, 'pcomp_003:\n  state: invalid_state\n', 'utf8');
+    const bad_schema_report = validate_workspace(temp_ws);
+    expect(bad_schema_report.errors.some((e) => e.code === 'invalid_progress_file')).toBe(true);
+
+    // Unknown or non-pcomp/fchain key triggers broken_progress_reference
+    writeFileSync(progress_path, 'pcomp_999:\n  state: in_progress\n', 'utf8');
+    const broken_ref_report = validate_workspace(temp_ws);
+    expect(broken_ref_report.errors.some((e) => e.code === 'broken_progress_reference')).toBe(true);
+
+    // Non-blocking progress_missing_files advisory when marked implemented/verified with missing files
+    rmSync(join(temp_ws, 'src/storage/workspace_store.ts'));
+    rmSync(join(temp_ws, 'tests/fchain_001_init_and_validate.test.ts'));
+    writeFileSync(
+      progress_path,
+      `pcomp_003:
+  state: implemented
+fchain_001:
+  state: verified
+`,
+      'utf8',
+    );
+    const missing_files_report = validate_workspace(temp_ws);
+    expect(missing_files_report.ok).toBe(true);
+    const missing_advs = missing_files_report.advisories.filter(
+      (a) => a.code === 'progress_missing_files',
+    );
+    expect(missing_advs).toHaveLength(2);
   });
 });

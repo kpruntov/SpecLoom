@@ -3,7 +3,7 @@ id: fchain_004
 type: functional_chain
 title: Assemble Self-Contained Worker Context Pack
 status: agreed
-agreed_hash: 14c6ea4a0694c63705e789a1b14a619bc73207cf67977bb162b237e9ac8c6a02
+agreed_hash: d0f01ee4f45a3d9f570141aae0424246ee5445edacf4dd63bb88393ae0174721
 refinement_stage: physical_refined
 realizes:
   - sc_004
@@ -56,7 +56,7 @@ sequenceDiagram
 
 ## Verification Criteria
 - [ ] Calling `assemble_context_pack` for a `fchain_*` includes its participating components, parent `sc_*` and `oc_*`, and mapped `code_paths` and `test_paths`.
-- [ ] Targeting a `physical_component` attaches referencing functional chains' `test_paths` and `## Verification Criteria`, and passing `slice` scopes the attached chain data to that single chain.
+- [ ] Targeting a `physical_component` attaches referencing functional chains' `test_paths` and `## Verification Criteria`, `slice` scopes to one chain, and optional `.specloom/progress.yaml` `state` and `note` attach to target and dependencies.
 - [ ] Unrelated capabilities and components outside the target slice stay excluded from the returned `context_pack`.
 - [ ] Both JSON output and `render_context_pack_markdown` output remain deterministic across repeated calls.
 - [ ] Context assembly performs zero disk writes so concurrent worker agents never contend on locks.

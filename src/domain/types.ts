@@ -243,9 +243,63 @@ export interface context_pack {
   upstream: parsed_artifact[];
   related_components: parsed_artifact[];
   referencing_chains: referencing_chain_context[];
+  progress: Record<string, progress_entry>;
   code_paths: string[];
   test_paths: string[];
   optional_code_mentions: string[];
+}
+
+export type delivery_state = 'not_started' | 'in_progress' | 'implemented' | 'verified';
+
+export interface progress_entry {
+  state: delivery_state;
+  note?: string;
+}
+
+export interface progress_load_result {
+  exists: boolean;
+  file: string;
+  entries: Record<string, progress_entry>;
+  raw_data?: unknown;
+  parse_error?: string;
+}
+
+export interface dependency_wave {
+  wave: number;
+  pcomp_ids: string[];
+}
+
+export interface pcomp_delivery_status {
+  id: string;
+  title: string;
+  wave: number;
+  state: delivery_state;
+  note?: string;
+  code_paths: string[];
+  missing_code_paths: string[];
+  depends_on: string[];
+  blocked_by: string[];
+}
+
+export interface fchain_delivery_status {
+  id: string;
+  title: string;
+  refinement_stage: refinement_stage_type;
+  state: delivery_state;
+  note?: string;
+  test_paths: string[];
+  missing_test_paths: string[];
+  physical_components: string[];
+  blocked_by: string[];
+}
+
+export interface delivery_progress_summary {
+  has_progress_file: boolean;
+  waves: dependency_wave[];
+  physical_components: pcomp_delivery_status[];
+  functional_chains: fchain_delivery_status[];
+  pcomp_counts: Record<delivery_state, number>;
+  fchain_counts: Record<delivery_state, number>;
 }
 
 export interface chain_readiness {
@@ -324,6 +378,8 @@ export interface viz_graph_node {
   downstream: string[];
   gaps: string[];
   missingTests: string[];
+  deliveryState?: delivery_state;
+  deliveryNote?: string;
 }
 
 export interface viz_graph_edge {
@@ -349,6 +405,7 @@ export interface viz_graph_payload {
   issues: viz_graph_issue[];
   openDecisions: { id: string; section: string | null; text: string }[];
   staleChildren: stale_child_entry[];
+  deliveryProgress: delivery_progress_summary;
   stats: viz_graph_stats;
 }
 

@@ -3,7 +3,7 @@ id: sc_007
 type: system_capability
 title: Export Consolidated Stakeholder Documentation and Acceptance Reports
 status: agreed
-agreed_hash: fb8ba6911b01936f6d8b8bd8439aab380f33f737a810b52f5b5df9427edfbaba
+agreed_hash: 1fdf4eb10abf2c9f4cc18d71eecdbf7e683297750bedefb0b638be4d59994080
 realizes:
   - oc_001
   - oc_003
@@ -40,9 +40,11 @@ Compiles specification files into Markdown reports, resolved graph JSON, and off
 - Reports and graph exports derive strictly from `.specloom/` files and live validation, graph, coverage, drift, and open-decisions engines.
 - Interactive HTML overviews copy bundled MIT-licensed `marked` and `mermaid` assets beside the HTML file so everything works completely offline.
 - Resolved graph JSON exports omit raw Markdown bodies while interactive HTML overviews embed them safely for client-side reading.
+- When `.specloom/progress.yaml` exists, HTML and JSON exports surface delivery `state` and `note` on `pcomp_*` and `fchain_*` nodes.
 
 ## System Acceptance Criteria
 - [ ] Default export (`--format md`) compiles a deterministic Markdown summary across all five Arcadia phases with preserved Mermaid diagrams.
 - [ ] Passing `--format html` writes an interactive offline HTML overview with sibling `vendor/` assets for Markdown and Mermaid rendering.
 - [ ] Passing `--format json` or `--format all` emits resolved graph JSON derived from live SpecLoom validation and graph controllers.
+- [ ] When `.specloom/progress.yaml` exists, HTML and JSON exports surface delivery `state` and `note` on `pcomp_*` and `fchain_*` nodes.
 - [ ] Mission acceptance sections group each operational capability's `## Mission Acceptance Checks` alongside rolled-up functional chain test-file coverage.

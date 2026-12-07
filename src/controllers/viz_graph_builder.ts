@@ -1,7 +1,11 @@
 import { basename } from 'node:path';
 import {
   type artifact_type,
+  type delivery_progress_summary,
+  type delivery_state,
+  type fchain_delivery_status,
   type parsed_artifact,
+  type pcomp_delivery_status,
   type viz_graph_edge,
   type viz_graph_issue,
   type viz_graph_node,
@@ -9,11 +13,17 @@ import {
 } from '../domain/types.js';
 import { path_exists } from '../storage/workspace_store.js';
 import {
+  build_trace_graph,
   compute_coverage_gaps,
+  compute_dependency_waves,
   compute_stale_children,
   is_oc_fully_external,
 } from './graph_controller.js';
-import { parse_all_artifacts, validate_workspace } from './validation_controller.js';
+import {
+  load_progress_file,
+  parse_all_artifacts,
+  validate_workspace,
+} from './validation_controller.js';
 
 const phase_definitions: {
   key: string;
@@ -182,6 +192,123 @@ function reach_transitive(
     .map((n) => n.id);
 }
 
+function empty_delivery_counts(): Record<delivery_state, number> {
+  return {
+    not_started: 0,
+    in_progress: 0,
+    implemented: 0,
+    verified: 0,
+  };
+}
+
+/**
+ * Computes delivery progress combining topological `depends_on` waves,
+ * on-disk `code_paths`/`test_paths` presence, and optional `.specloom/progress.yaml`.
+ */
+export function compute_delivery_progress(workspace_root: string): delivery_progress_summary {
+  const graph = build_trace_graph(workspace_root);
+  const waves = compute_dependency_waves(workspace_root);
+  const progress_file = load_progress_file(workspace_root);
+
+  const wave_by_pcomp = new Map<string, number>();
+  for (const w of waves) {
+    for (const pid of w.pcomp_ids) {
+      wave_by_pcomp.set(pid, w.wave);
+    }
+  }
+
+  const pcomp_counts = empty_delivery_counts();
+  const fchain_counts = empty_delivery_counts();
+  const pcomp_by_id = new Map<string, pcomp_delivery_status>();
+  const physical_components: pcomp_delivery_status[] = [];
+
+  const behavioral_pcomps = Object.values(graph.artifact_by_id)
+    .filter((a) => a.type === 'physical_component' && a.frontmatter.pcomp_type !== 'node')
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  for (const artifact of behavioral_pcomps) {
+    const code_paths = [...(artifact.frontmatter.code_paths ?? [])];
+    const missing_code_paths = code_paths.filter((cp) => !path_exists(workspace_root, cp));
+    const entry = progress_file.entries[artifact.id];
+    const state: delivery_state = entry?.state ?? 'not_started';
+    pcomp_counts[state] += 1;
+
+    const behavioral_deps = (artifact.frontmatter.depends_on ?? []).filter((dep_id) => {
+      const dep_art = graph.artifact_by_id[dep_id];
+      return dep_art?.type === 'physical_component' && dep_art.frontmatter.pcomp_type !== 'node';
+    });
+
+    const record: pcomp_delivery_status = {
+      id: artifact.id,
+      title: artifact.title,
+      wave: wave_by_pcomp.get(artifact.id) ?? 0,
+      state,
+      ...(entry?.note ? { note: entry.note } : {}),
+      code_paths,
+      missing_code_paths,
+      depends_on: behavioral_deps,
+      blocked_by: [],
+    };
+    pcomp_by_id.set(artifact.id, record);
+    physical_components.push(record);
+  }
+
+  const is_pcomp_ready = (pcomp: pcomp_delivery_status): boolean =>
+    progress_file.exists
+      ? pcomp.state === 'implemented' || pcomp.state === 'verified'
+      : pcomp.code_paths.length > 0 && pcomp.missing_code_paths.length === 0;
+
+  for (const pcomp of physical_components) {
+    pcomp.blocked_by = pcomp.depends_on.filter((dep_id) => {
+      const dep = pcomp_by_id.get(dep_id);
+      return dep ? !is_pcomp_ready(dep) : false;
+    });
+  }
+
+  physical_components.sort((a, b) => a.wave - b.wave || a.id.localeCompare(b.id));
+
+  const functional_chains: fchain_delivery_status[] = [];
+  const fchain_artifacts = Object.values(graph.artifact_by_id)
+    .filter((a) => a.type === 'functional_chain')
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  for (const artifact of fchain_artifacts) {
+    const stage = artifact.frontmatter.refinement_stage ?? 'logical_draft';
+    const test_paths = [...(artifact.frontmatter.test_paths ?? [])];
+    const missing_test_paths = test_paths.filter((tp) => !path_exists(workspace_root, tp));
+    const entry = progress_file.entries[artifact.id];
+    const state: delivery_state = entry?.state ?? (stage === 'verified' ? 'verified' : 'not_started');
+    fchain_counts[state] += 1;
+
+    const pcomps = [...(artifact.frontmatter.physical_components ?? [])];
+    const blocked_by = pcomps.filter((pid) => {
+      const pcomp = pcomp_by_id.get(pid);
+      return pcomp ? !is_pcomp_ready(pcomp) : false;
+    });
+
+    functional_chains.push({
+      id: artifact.id,
+      title: artifact.title,
+      refinement_stage: stage,
+      state,
+      ...(entry?.note ? { note: entry.note } : {}),
+      test_paths,
+      missing_test_paths,
+      physical_components: pcomps,
+      blocked_by,
+    });
+  }
+
+  return {
+    has_progress_file: progress_file.exists,
+    waves,
+    physical_components,
+    functional_chains,
+    pcomp_counts,
+    fchain_counts,
+  };
+}
+
 /**
  * Builds the resolved interactive overview graph directly from live SpecLoom validation,
  * graph, coverage, stale-children, and open-decisions engines.
@@ -190,6 +317,8 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
   const coverage_gaps = compute_coverage_gaps(workspace_root);
   const report = validate_workspace(workspace_root, { coverage_gaps });
   const stale_children = compute_stale_children(workspace_root);
+  const progress_file = load_progress_file(workspace_root);
+  const delivery_progress = compute_delivery_progress(workspace_root);
   const artifacts = parse_all_artifacts(workspace_root);
 
   const issues: viz_graph_issue[] = [];
@@ -248,6 +377,13 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
     const declared_status = artifact.frontmatter.status ?? 'draft';
     const drifted = declared_status === 'agreed' && artifact.effective_status === 'modified';
     const actor_field = actor_field_by_type[artifact.type];
+    const progress_entry = progress_file.entries[artifact.id];
+    const delivery_state_value =
+      progress_entry?.state ??
+      (artifact.type === 'functional_chain' &&
+      artifact.frontmatter.refinement_stage === 'verified'
+        ? 'verified'
+        : undefined);
 
     nodes.set(artifact.id, {
       id: artifact.id,
@@ -271,6 +407,8 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
       downstream: [],
       gaps: [],
       missingTests: [],
+      ...(delivery_state_value ? { deliveryState: delivery_state_value } : {}),
+      ...(progress_entry?.note ? { deliveryNote: progress_entry.note } : {}),
     });
   }
 
@@ -394,6 +532,7 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
       n.openDecisions.map((d) => ({ id: n.id, section: d.section, text: d.text })),
     ),
     staleChildren: stale_children,
+    deliveryProgress: delivery_progress,
     stats: {
       artifacts: sorted_nodes.length,
       agreed: count_nodes((n) => n.status === 'agreed'),

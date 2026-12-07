@@ -1,10 +1,26 @@
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   assemble_context_pack,
   render_context_pack_markdown,
 } from '../src/controllers/context_controller.js';
 import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
+
+const temp_dirs: string[] = [];
+
+function make_temp_dir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'specloom_fc004_'));
+  temp_dirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (temp_dirs.length > 0) {
+    rmSync(temp_dirs.pop()!, { recursive: true, force: true });
+  }
+});
 
 describe('fchain_004: Assemble self-contained worker context pack', () => {
   it('slices target chain, participating components, upstream capabilities, and mapped paths while excluding unrelated nodes', () => {
@@ -85,5 +101,40 @@ describe('fchain_004: Assemble self-contained worker context pack', () => {
     expect(() => assemble_context_pack(repo_root, 'fchain_004', { slice: 'fchain_004' })).toThrow(
       /--slice is only supported/,
     );
+  });
+
+  it('attaches optional .specloom/progress.yaml state and note to target, dependencies, and chains', () => {
+    const repo_root = resolve(process.cwd());
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    rmSync(join(temp_ws, '.specloom', 'progress.yaml'), { force: true });
+
+    expect(assemble_context_pack(temp_ws, 'pcomp_006').progress).toEqual({});
+
+    writeFileSync(
+      join(temp_ws, '.specloom', 'progress.yaml'),
+      `pcomp_006:
+  state: in_progress
+  note: "Adding delivery progress metadata"
+pcomp_004:
+  state: verified
+fchain_004:
+  state: implemented
+  note: "Waiting on final review"
+`,
+      'utf8',
+    );
+
+    const pack = assemble_context_pack(temp_ws, 'pcomp_006');
+    expect(pack.progress).toEqual({
+      pcomp_006: { state: 'in_progress', note: 'Adding delivery progress metadata' },
+      pcomp_004: { state: 'verified' },
+      fchain_004: { state: 'implemented', note: 'Waiting on final review' },
+    });
+
+    const md = render_context_pack_markdown(pack);
+    expect(md).toContain('## Delivery Progress');
+    expect(md).toContain('- `pcomp_006`: `in_progress` — Adding delivery progress metadata');
+    expect(md).toContain('- `fchain_004`: `implemented` — Waiting on final review');
   });
 });

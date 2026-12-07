@@ -1,9 +1,11 @@
 import {
   type context_pack,
   type parsed_artifact,
+  type progress_entry,
   type referencing_chain_context,
 } from '../domain/types.js';
 import { build_trace_graph } from './graph_controller.js';
+import { load_progress_file } from './validation_controller.js';
 
 /**
  * Extracts a minimal, self-contained, read-only `context_pack` centered on a target artifact ID.
@@ -112,11 +114,25 @@ export function assemble_context_pack(
     }
   }
 
+  const progress_file = load_progress_file(workspace_root);
+  const progress: Record<string, progress_entry> = {};
+  const progress_ids = [
+    target.id,
+    ...related_components.map((c) => c.id),
+    ...referencing_chains.map((c) => c.id),
+  ];
+  for (const pid of progress_ids) {
+    if (progress_file.entries[pid]) {
+      progress[pid] = progress_file.entries[pid];
+    }
+  }
+
   return {
     target,
     upstream,
     related_components,
     referencing_chains,
+    progress,
     code_paths: [...code_path_set].sort(),
     test_paths: [...test_path_set].sort(),
     optional_code_mentions: [...mention_set].sort(),
@@ -178,6 +194,19 @@ export function render_context_pack_markdown(pack: context_pack): string {
       }
       lines.push('');
     }
+  }
+
+  const progress_entries = Object.entries(pack.progress);
+  if (progress_entries.length > 0) {
+    lines.push('## Delivery Progress');
+    for (const [id, entry] of progress_entries.sort((a, b) => a[0].localeCompare(b[0]))) {
+      lines.push(
+        entry.note
+          ? `- \`${id}\`: \`${entry.state}\` — ${entry.note}`
+          : `- \`${id}\`: \`${entry.state}\``,
+      );
+    }
+    lines.push('');
   }
 
   lines.push('## Mapped Code & Test Paths');

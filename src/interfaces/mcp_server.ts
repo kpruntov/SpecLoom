@@ -17,6 +17,7 @@ import {
 } from '../controllers/graph_controller.js';
 import {
   collect_open_decisions,
+  compute_delivery_progress,
   compute_readiness_rollup,
   export_stakeholder_report,
 } from '../controllers/report_controller.js';
@@ -186,8 +187,13 @@ export function execute_mcp_tool(
       const rollup = compute_readiness_rollup(workspace_root);
       const stale_children = compute_stale_children(workspace_root);
       const open_decisions = collect_open_decisions(workspace_root);
+      const delivery_progress = compute_delivery_progress(workspace_root);
       return {
-        text: JSON.stringify({ report, rollup, stale_children, open_decisions }, null, 2),
+        text: JSON.stringify(
+          { report, rollup, stale_children, open_decisions, delivery_progress },
+          null,
+          2,
+        ),
         is_error: false,
       };
     }

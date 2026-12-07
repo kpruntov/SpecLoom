@@ -34,12 +34,13 @@ SpecLoom exposes identical deterministic engine operations through a CLI (`specl
 ### `specloom init`
 Scaffolds `.specloom/` (five phase folders), `schemas/`, and `skills/` inside the target directory. Never overwrites existing files.
 
-### `specloom status [--decisions]`
-Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase, lists stale `agreed` downstream children of `modified` parents, prints structured `open_decisions` grouped by owner (pass `--decisions` to show only open decisions), and rolls up `functional_chain` test-file coverage (`chains with test files`, or `external_only` when covered by `external_realizations`) to each `operational_capability`.
+### `specloom status [--decisions] [--progress]`
+Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase, lists stale `agreed` downstream children of `modified` parents, prints structured `open_decisions` grouped by owner (`--decisions` to show only open decisions), summarizes optional `.specloom/progress.yaml`, and rolls up `functional_chain` test-file coverage (`chains with test files`, or `external_only` when covered by `external_realizations`) to each `operational_capability`. Pass `--progress` to print topological `pcomp.depends_on` build waves, `code_paths`/`test_paths` presence, `blocked_by`, and `.specloom/progress.yaml` delivery state/notes.
 
 ### `specloom check [--strict] [--lint]`
 Parses all `.specloom/**/*.md` files and checks:
 * YAML frontmatter against `schemas/*.schema.json` (including optional `open_decisions` and `external_realizations`)
+* Optional `.specloom/progress.yaml` against `schemas/progress.schema.json` (`invalid_progress_file`, `broken_progress_reference`, and non-blocking `progress_missing_files` advisories)
 * Required Markdown headings per artifact type
 * Duplicate artifact IDs and wrong-directory placement
 * Broken one-way references (`realizes`, `exchanges_with`, `hosts`, `depends_on`, `logical_components`, `physical_components`)
@@ -55,7 +56,7 @@ Parses all `.specloom/**/*.md` files and checks:
 * **Strict (`specloom check --strict`):** Fails (`exit 1`) if **any** hard error, **any** advisory coverage gap (`coverage_gaps`), **any** modified baseline (`drift_ids`), or **any** un-handshaked draft (`draft_ids`) exists. Ideal for CI release gates.
 
 ### `specloom context <id> [--format json|md] [--slice <fchain_id>]`
-Assembles a minimal, read-only `context_pack` centered on `<id>` containing the target specification, participating components (`lcomp_*`/`pcomp_*`), upstream capability intent/criteria, mapped `code_paths` and `test_paths`, and optional `@spec <id>` code mentions. When targeting a `physical_component`, also attaches `test_paths` and `## Verification Criteria` from referencing functional chains; pass `--slice <fchain_id>` to scope to a single chain. Defaults to `json`; pass `--format md` for concise Markdown.
+Assembles a minimal, read-only `context_pack` centered on `<id>` containing the target specification, participating components (`lcomp_*`/`pcomp_*`), upstream capability intent/criteria, optional `.specloom/progress.yaml` delivery state/notes, mapped `code_paths` and `test_paths`, and optional `@spec <id>` code mentions. When targeting a `physical_component`, also attaches `test_paths` and `## Verification Criteria` from referencing functional chains; pass `--slice <fchain_id>` to scope to a single chain. Defaults to `json`; pass `--format md` for concise Markdown.
 
 ### `specloom impact <id>`
 Builds the derived one-way dependency graph in memory and returns transitive `upstream` ancestors, `downstream` dependents, aggregated `code_paths`, `test_paths`, and optional `@spec <id>` source/test mentions.
@@ -97,7 +98,7 @@ All nine MCP tools are stateless, lock-free, and safe for concurrent calls from 
 | Tool Name | Required Parameters | Optional Parameters | Returns |
 | :--- | :--- | :--- | :--- |
 | `specloom_init` | — | `dir` | JSON `init_result` |
-| `specloom_status` | — | `dir` | JSON `{ report, rollup, stale_children, open_decisions }` |
+| `specloom_status` | — | `dir` | JSON `{ report, rollup, stale_children, open_decisions, delivery_progress }` |
 | `specloom_check` | — | `dir`, `strict` (`boolean`), `lint` (`boolean`) | JSON `validation_report` (`isError: true` on fail) |
 | `specloom_context` | `id` (`string`) | `dir`, `format` (`"json"` \| `"md"`), `slice` (`string`) | `context_pack` JSON or Markdown |
 | `specloom_impact` | `id` (`string`) | `dir` | JSON `impact_report` |

@@ -16,7 +16,7 @@ Guides a lead agent or human orchestrator to split implementation and testing ac
 
 ## 3. Execution Procedure (Partition -> Dispatch -> Verify -> Merge)
 1. **Verify Agreed Baseline:** Confirm target `pcomp_*` and `fchain_*` artifacts are handshaked (`status: agreed`) before dispatching code edits.
-2. **Build Dependency Waves:** Order `pcomp_*` modules by `depends_on` so foundation components (`storage`, shared `domain` types) land before dependent `controller` and `interface` waves.
+2. **Build Dependency Waves:** Run `specloom status --progress` to inspect topological `pcomp.depends_on` waves, file presence, and optional `.specloom/progress.yaml` state/notes so foundation components (`storage`, shared `domain` types) land before dependent `controller` and `interface` waves.
 3. **Slice Worker Context:** Run `specloom context <id> --format json` for each worker target. Include only the returned `context_pack`, owned `code_paths`, and `test_paths` in the worker brief.
 4. **Execute in Isolation:** Run each worker in an isolated workspace or git worktree. Require every worker to write and pass unit tests for its slice before returning.
-5. **Integrate & Verify:** Merge completed worker waves sequentially. Run native tests covering each `fchain.test_paths` and run `specloom check` to confirm zero broken references or unrecorded drift.
+5. **Integrate & Verify:** Merge completed worker waves sequentially. Run native tests covering each `fchain.test_paths`, run `specloom check` to confirm zero broken references or unrecorded drift, and update `.specloom/progress.yaml` with coarse `state` (`in_progress`, `implemented`, `verified`) and an optional 1-line `note` so multi-session plans resume cleanly without modifying agreed spec files.

@@ -3,7 +3,7 @@ id: fchain_005
 type: functional_chain
 title: Roll Up Chain Verification and Export Stakeholder Documentation
 status: agreed
-agreed_hash: dc2e704975b65118c5d519daefcfae317ce74608fc9472fd5cb5dae9771dca26
+agreed_hash: 0ef88ba1bbbc19216250e3385264b0c3d5b6ac5b3259fd36279bacffbebe931e
 refinement_stage: physical_refined
 realizes:
   - sc_005
@@ -59,8 +59,8 @@ sequenceDiagram
 ```
 
 ## Verification Criteria
-- [ ] `compute_readiness_rollup` aggregates `refinement_stage` and mapped `test_paths` status under each `sc_*` and `oc_*`.
+- [ ] `compute_readiness_rollup` and `compute_delivery_progress` compute `depends_on` waves, file presence, and `.specloom/progress.yaml` state/notes without altering `agreed_hash`.
 - [ ] `export_stakeholder_report` defaults to deterministic Markdown (`format: md`) preserving Mermaid diagrams and operational `## Mission Acceptance Checks`.
-- [ ] Passing `format: html`, `json`, or `all` builds the overview graph from live controllers and writes offline HTML (with sibling `vendor/`) and graph JSON.
+- [ ] Passing `format: html`, `json`, or `all` builds the overview graph from live controllers (including delivery `state` and `note`) and writes offline HTML and graph JSON.
 - [ ] Status rollups label readiness as `"chains with test files"`, and `check` emits `missing_test_file` only for `verified` chains.
 - [ ] External-only OCs (`external_realizations`) suppress `uncovered_operational_capability` and appear as `external_only`, while `collect_open_decisions` groups `open_decisions` by owner.
