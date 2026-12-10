@@ -5,7 +5,7 @@ import {
   type referencing_chain_context,
 } from '../domain/types.js';
 import { build_trace_graph } from './graph_controller.js';
-import { load_progress_file } from './validation_controller.js';
+import { load_progress_file, load_project_overview } from './validation_controller.js';
 
 /**
  * Extracts a minimal, self-contained, read-only `context_pack` centered on a target artifact ID.
@@ -115,6 +115,7 @@ export function assemble_context_pack(
   }
 
   const progress_file = load_progress_file(workspace_root);
+  const overview = load_project_overview(workspace_root);
   const progress: Record<string, progress_entry> = {};
   const progress_ids = [
     target.id,
@@ -129,6 +130,7 @@ export function assemble_context_pack(
 
   return {
     target,
+    ...(overview ? { overview } : {}),
     upstream,
     related_components,
     referencing_chains,
@@ -145,6 +147,13 @@ export function assemble_context_pack(
 export function render_context_pack_markdown(pack: context_pack): string {
   const lines: string[] = [];
   lines.push(`# Context Pack: ${pack.target.id} — ${pack.target.title}`);
+  if (pack.overview) {
+    lines.push(
+      pack.overview.tagline
+        ? `- Project: **${pack.overview.name}** — ${pack.overview.tagline}`
+        : `- Project: **${pack.overview.name}**`,
+    );
+  }
   lines.push(`- Type: \`${pack.target.type}\` | Status: \`${pack.target.effective_status}\``);
   lines.push(`- File: \`${pack.target.relative_path}\``);
   lines.push('');

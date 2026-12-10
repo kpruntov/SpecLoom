@@ -44,6 +44,11 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
     expect(readFileSync(billing_src, 'utf8')).toBe(
       'export function create_invoice() { return 1; }\n',
     );
+    expect(readFileSync(join(root, '.specloom/overview.md'), 'utf8')).toContain('## What It Is');
+    expect(readFileSync(join(root, '.agents/skills/specloom_operational_capabilities/SKILL.md'), 'utf8')).toContain(
+      'name: specloom_operational_capabilities',
+    );
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('<!-- specloom:start -->');
 
     const gaps = compute_coverage_gaps(root);
     expect(gaps.some((g) => g.code === 'unrefined_functional_chain')).toBe(true);
@@ -62,17 +67,38 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
     const user_oc_before = readFileSync(user_oc_path, 'utf8');
 
     writeFileSync(join(root, 'schemas/operational_capability.schema.json'), '{"outdated":true}', 'utf8');
+    writeFileSync(
+      join(root, '.agents/skills/specloom_operational_capabilities/SKILL.md'),
+      'outdated native skill',
+      'utf8',
+    );
+    mkdirSync(join(root, 'skills/operational_capabilities'), { recursive: true });
     writeFileSync(join(root, 'skills/operational_capabilities/SKILL.md'), 'outdated skill', 'utf8');
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      '# Custom Header\nKeep this custom note.\n\n<!-- specloom:start -->\nold block\n<!-- specloom:end -->\n\nKeep footer.\n',
+      'utf8',
+    );
 
     const upgraded = upgrade_workspace(root);
     expect(upgraded.updated_files).toContain('schemas/operational_capability.schema.json');
+    expect(upgraded.updated_files).toContain('.agents/skills/specloom_operational_capabilities/SKILL.md');
     expect(upgraded.updated_files).toContain('skills/operational_capabilities/SKILL.md');
+    expect(upgraded.updated_files).toContain('AGENTS.md');
     expect(readFileSync(join(root, 'schemas/operational_capability.schema.json'), 'utf8')).toContain(
       '"operational_capability"',
+    );
+    expect(readFileSync(join(root, '.agents/skills/specloom_operational_capabilities/SKILL.md'), 'utf8')).toContain(
+      'ASD-STE100',
     );
     expect(readFileSync(join(root, 'skills/operational_capabilities/SKILL.md'), 'utf8')).toContain(
       'ASD-STE100',
     );
+    const updated_agents = readFileSync(join(root, 'AGENTS.md'), 'utf8');
+    expect(updated_agents).toContain('Keep this custom note.');
+    expect(updated_agents).toContain('Keep footer.');
+    expect(updated_agents).toContain('specloom status --progress');
+    expect(updated_agents).not.toContain('old block');
     expect(readFileSync(user_oc_path, 'utf8')).toBe(user_oc_before);
   });
 });

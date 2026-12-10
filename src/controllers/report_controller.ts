@@ -19,7 +19,7 @@ import {
   build_trace_graph,
   is_oc_fully_external,
 } from './graph_controller.js';
-import { parse_all_artifacts } from './validation_controller.js';
+import { load_project_overview, parse_all_artifacts } from './validation_controller.js';
 import { build_visualization_graph } from './viz_graph_builder.js';
 
 export { compute_delivery_progress } from './viz_graph_builder.js';
@@ -242,9 +242,22 @@ function build_stakeholder_markdown(
       .filter((a) => a.type === target_type)
       .sort((a, b) => a.id.localeCompare(b.id));
 
+  const overview = load_project_overview(workspace_root);
   const lines: string[] = [];
-  lines.push('# SpecLoom Consolidated Specification & Acceptance Report');
+  lines.push(
+    overview
+      ? `# ${overview.name} — Specification & Acceptance Report`
+      : '# SpecLoom Consolidated Specification & Acceptance Report',
+  );
   lines.push('');
+  if (overview?.tagline) {
+    lines.push(`_${overview.tagline}_`);
+    lines.push('');
+  }
+  if (overview?.body) {
+    lines.push(overview.body.trim());
+    lines.push('');
+  }
   lines.push('## Mission Acceptance Summary');
   lines.push('');
   lines.push('| Operational Capability | Status | Chains With Test Files | Mission Checks |');

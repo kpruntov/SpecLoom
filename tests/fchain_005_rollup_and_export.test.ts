@@ -574,22 +574,22 @@ sequenceDiagram
     writeFileSync(
       join(temp_ws, '.specloom', 'progress.yaml'),
       `pcomp_003:
-  state: verified
+  state: implemented
   note: "Store complete"
 pcomp_004:
   state: in_progress
   note: "Resuming progress checks"
 fchain_001:
-  state: implemented
+  state: verified
 `,
       'utf8',
     );
 
     const summary = compute_delivery_progress(temp_ws);
     expect(summary.has_progress_file).toBe(true);
-    expect(summary.pcomp_counts.verified).toBe(1);
+    expect(summary.pcomp_counts.implemented).toBe(1);
     expect(summary.pcomp_counts.in_progress).toBe(1);
-    expect(summary.fchain_counts.implemented).toBe(1);
+    expect(summary.fchain_counts.verified).toBe(1);
 
     const pcomp_005 = summary.physical_components.find((p) => p.id === 'pcomp_005')!;
     expect(pcomp_005.blocked_by).toEqual(['pcomp_004']);
@@ -613,29 +613,51 @@ fchain_001:
 
     const mcp_status = execute_mcp_tool('specloom_status', { dir: temp_ws });
     expect(mcp_status.is_error).toBe(false);
-    expect(JSON.parse(mcp_status.text).delivery_progress.pcomp_counts.verified).toBe(1);
+    expect(JSON.parse(mcp_status.text).delivery_progress.pcomp_counts.implemented).toBe(1);
 
     const graph = build_visualization_graph(temp_ws);
     const p4_node = graph.nodes.find((n) => n.id === 'pcomp_004')!;
     const f1_node = graph.nodes.find((n) => n.id === 'fchain_001')!;
     expect(p4_node.deliveryState).toBe('in_progress');
     expect(p4_node.deliveryNote).toBe('Resuming progress checks');
-    expect(f1_node.deliveryState).toBe('implemented');
+    expect(f1_node.deliveryState).toBe('verified');
 
+    expect(graph.project).toBe('SpecLoom');
+    expect(graph.overview?.name).toBe('SpecLoom');
+    expect(graph.overview?.tagline).toContain('MBSE/Arcadia');
     expect(graph.deliveryProgress.has_progress_file).toBe(true);
     expect(graph.deliveryProgress.waves.length).toBeGreaterThan(0);
-    expect(graph.deliveryProgress.pcomp_counts.verified).toBe(1);
+    expect(graph.deliveryProgress.pcomp_counts.implemented).toBe(1);
     expect(graph.deliveryProgress.pcomp_counts.in_progress).toBe(1);
-    expect(graph.deliveryProgress.fchain_counts.implemented).toBe(1);
+    expect(graph.deliveryProgress.fchain_counts.verified).toBe(1);
 
     const exported = export_stakeholder_report(temp_ws, {
       format: 'html',
       out: 'docs/overview_progress.html',
     });
     const html = readFileSync(exported.html_path!, 'utf8');
+    expect(html).toContain('id="project-overview"');
     expect(html).toContain('id="delivery"');
+    expect(html).toContain('id="tab-guide"');
+    expect(html).toContain('The Golden Path');
+    expect(html).not.toContain('id="tab-faq"');
+    expect(html).toContain('flag ${n.deliveryState}');
+    expect(html).toContain('Collapse all');
+    expect(html).toContain("'details', { class: 'rows delivery-group', open: true }");
+    expect(html).toContain("'Implementation'");
+    expect(html).toContain("'Verification'");
+    expect(html).not.toContain('of ${n.checks.length} ticked');
     expect(html).toContain('renderDelivery');
     expect(html).toContain('"deliveryProgress"');
     expect(html).toContain('Resuming progress checks');
+    expect(html).toContain('MBSE/Arcadia specification');
+
+    const exported_md = export_stakeholder_report(temp_ws, {
+      format: 'md',
+      out: 'docs/report_overview.md',
+    });
+    const md = readFileSync(exported_md.out_path, 'utf8');
+    expect(md).toContain('# SpecLoom — Specification & Acceptance Report');
+    expect(md).toContain('## What It Is');
   });
 });

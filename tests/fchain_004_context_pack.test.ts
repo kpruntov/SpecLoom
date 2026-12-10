@@ -117,24 +117,26 @@ describe('fchain_004: Assemble self-contained worker context pack', () => {
   state: in_progress
   note: "Adding delivery progress metadata"
 pcomp_004:
-  state: verified
-fchain_004:
   state: implemented
-  note: "Waiting on final review"
+fchain_004:
+  state: verified
+  note: "End-to-end chain verified"
 `,
       'utf8',
     );
 
     const pack = assemble_context_pack(temp_ws, 'pcomp_006');
+    expect(pack.overview?.name).toBe('SpecLoom');
     expect(pack.progress).toEqual({
       pcomp_006: { state: 'in_progress', note: 'Adding delivery progress metadata' },
-      pcomp_004: { state: 'verified' },
-      fchain_004: { state: 'implemented', note: 'Waiting on final review' },
+      pcomp_004: { state: 'implemented' },
+      fchain_004: { state: 'verified', note: 'End-to-end chain verified' },
     });
 
     const md = render_context_pack_markdown(pack);
+    expect(md).toContain('- Project: **SpecLoom** —');
     expect(md).toContain('## Delivery Progress');
     expect(md).toContain('- `pcomp_006`: `in_progress` — Adding delivery progress metadata');
-    expect(md).toContain('- `fchain_004`: `implemented` — Waiting on final review');
+    expect(md).toContain('- `fchain_004`: `verified` — End-to-end chain verified');
   });
 });

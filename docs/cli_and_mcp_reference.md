@@ -32,10 +32,10 @@ SpecLoom exposes identical deterministic engine operations through a CLI (`specl
 ## 2. CLI Commands
 
 ### `specloom init`
-Scaffolds `.specloom/` (five phase folders), `schemas/`, and `skills/` inside the target directory. Never overwrites existing files.
+Scaffolds `.specloom/` (five phase folders + starter `overview.md`), `schemas/`, `.agents/skills/specloom_*/SKILL.md`, and a bounded SpecLoom workflow block in root `AGENTS.md`. Never overwrites existing specification files or user-authored content outside `<!-- specloom:start -->` markers.
 
 ### `specloom status [--decisions] [--progress]`
-Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase, lists stale `agreed` downstream children of `modified` parents, prints structured `open_decisions` grouped by owner (`--decisions` to show only open decisions), summarizes optional `.specloom/progress.yaml`, and rolls up `functional_chain` test-file coverage (`chains with test files`, or `external_only` when covered by `external_realizations`) to each `operational_capability`. Pass `--progress` to print topological `pcomp.depends_on` build waves, `code_paths`/`test_paths` presence, `blocked_by`, and `.specloom/progress.yaml` delivery state/notes.
+Reports artifact handshake counts (`agreed`, `draft`, `modified`) per phase, lists stale `agreed` downstream children of `modified` parents, prints structured `open_decisions` grouped by owner (`--decisions` to show only open decisions), summarizes optional `.specloom/progress.yaml` (`not_started` / `in_progress` / `implemented` for `pcomp_*`; `not_started` / `in_progress` / `verified` for `fchain_*`), and rolls up `functional_chain` test-file coverage (`chains with test files`, or `external_only` when covered by `external_realizations`) to each `operational_capability`. Pass `--progress` to print topological `pcomp.depends_on` build waves, `code_paths`/`test_paths` presence, `blocked_by`, and `.specloom/progress.yaml` delivery state/notes.
 
 ### `specloom check [--strict] [--lint]`
 Parses all `.specloom/**/*.md` files and checks:
@@ -81,7 +81,7 @@ Compiles stakeholder documentation and interactive overview artifacts from `.spe
 Inspects only the specified files or directories in an existing codebase and scaffolds a linked 5-phase draft slice (`oc`, `sc`, `lcomp`, `pcomp`, `logical_draft` `fchain`) pre-populated with discovered `code_paths` and `test_paths`. Never modifies application source files.
 
 ### `specloom upgrade`
-Overwrites `schemas/` and `skills/` in the target workspace with the latest bundled versions from SpecLoom without touching any user specifications in `.specloom/`.
+Overwrites `schemas/`, `.agents/skills/specloom_*/SKILL.md` (plus legacy `skills/` if already present), and the bounded SpecLoom block in `AGENTS.md` without touching any user specifications in `.specloom/`.
 
 ---
 

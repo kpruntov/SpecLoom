@@ -2,9 +2,10 @@ import { basename } from 'node:path';
 import {
   type artifact_type,
   type delivery_progress_summary,
-  type delivery_state,
+  type fchain_delivery_state,
   type fchain_delivery_status,
   type parsed_artifact,
+  type pcomp_delivery_state,
   type pcomp_delivery_status,
   type viz_graph_edge,
   type viz_graph_issue,
@@ -21,6 +22,7 @@ import {
 } from './graph_controller.js';
 import {
   load_progress_file,
+  load_project_overview,
   parse_all_artifacts,
   validate_workspace,
 } from './validation_controller.js';
@@ -192,11 +194,18 @@ function reach_transitive(
     .map((n) => n.id);
 }
 
-function empty_delivery_counts(): Record<delivery_state, number> {
+function empty_pcomp_counts(): Record<pcomp_delivery_state, number> {
   return {
     not_started: 0,
     in_progress: 0,
     implemented: 0,
+  };
+}
+
+function empty_fchain_counts(): Record<fchain_delivery_state, number> {
+  return {
+    not_started: 0,
+    in_progress: 0,
     verified: 0,
   };
 }
@@ -217,8 +226,8 @@ export function compute_delivery_progress(workspace_root: string): delivery_prog
     }
   }
 
-  const pcomp_counts = empty_delivery_counts();
-  const fchain_counts = empty_delivery_counts();
+  const pcomp_counts = empty_pcomp_counts();
+  const fchain_counts = empty_fchain_counts();
   const pcomp_by_id = new Map<string, pcomp_delivery_status>();
   const physical_components: pcomp_delivery_status[] = [];
 
@@ -230,7 +239,8 @@ export function compute_delivery_progress(workspace_root: string): delivery_prog
     const code_paths = [...(artifact.frontmatter.code_paths ?? [])];
     const missing_code_paths = code_paths.filter((cp) => !path_exists(workspace_root, cp));
     const entry = progress_file.entries[artifact.id];
-    const state: delivery_state = entry?.state ?? 'not_started';
+    const state: pcomp_delivery_state =
+      entry?.state === 'in_progress' || entry?.state === 'implemented' ? entry.state : 'not_started';
     pcomp_counts[state] += 1;
 
     const behavioral_deps = (artifact.frontmatter.depends_on ?? []).filter((dep_id) => {
@@ -255,7 +265,7 @@ export function compute_delivery_progress(workspace_root: string): delivery_prog
 
   const is_pcomp_ready = (pcomp: pcomp_delivery_status): boolean =>
     progress_file.exists
-      ? pcomp.state === 'implemented' || pcomp.state === 'verified'
+      ? pcomp.state === 'implemented'
       : pcomp.code_paths.length > 0 && pcomp.missing_code_paths.length === 0;
 
   for (const pcomp of physical_components) {
@@ -277,7 +287,14 @@ export function compute_delivery_progress(workspace_root: string): delivery_prog
     const test_paths = [...(artifact.frontmatter.test_paths ?? [])];
     const missing_test_paths = test_paths.filter((tp) => !path_exists(workspace_root, tp));
     const entry = progress_file.entries[artifact.id];
-    const state: delivery_state = entry?.state ?? (stage === 'verified' ? 'verified' : 'not_started');
+    const state: fchain_delivery_state =
+      entry?.state === 'in_progress' || entry?.state === 'verified'
+        ? entry.state
+        : entry?.state === 'not_started'
+          ? 'not_started'
+          : stage === 'verified'
+            ? 'verified'
+            : 'not_started';
     fchain_counts[state] += 1;
 
     const pcomps = [...(artifact.frontmatter.physical_components ?? [])];
@@ -318,6 +335,7 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
   const report = validate_workspace(workspace_root, { coverage_gaps });
   const stale_children = compute_stale_children(workspace_root);
   const progress_file = load_progress_file(workspace_root);
+  const overview = load_project_overview(workspace_root);
   const delivery_progress = compute_delivery_progress(workspace_root);
   const artifacts = parse_all_artifacts(workspace_root);
 
@@ -517,7 +535,8 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
     issues.filter((i) => i.severity === severity).length;
 
   return {
-    project: basename(workspace_root),
+    project: overview?.name || basename(workspace_root),
+    ...(overview ? { overview } : {}),
     generatedAt: new Date().toISOString(),
     phases: phase_definitions.map((phase) => ({
       key: phase.key,

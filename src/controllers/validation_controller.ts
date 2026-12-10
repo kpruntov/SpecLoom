@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import Ajv2020Module from 'ajv/dist/2020.js';
 import { parse as parse_yaml } from 'yaml';
 import { apply_handshake_to_markdown } from '../domain/hasher.js';
@@ -8,14 +8,17 @@ import {
   type artifact_type,
   type coverage_gap,
   type delivery_state,
+  type fchain_delivery_state,
   type handshake_result,
   type handshake_status,
   type init_result,
   type parsed_artifact,
+  type pcomp_delivery_state,
   phase_alias_map,
   phase_directory_map,
   type progress_entry,
   type progress_load_result,
+  type project_overview,
   required_headings_map,
   schema_filename_map,
   type upgrade_result,
@@ -353,10 +356,15 @@ export function lint_workspace(
   return warnings;
 }
 
-const valid_delivery_states = new Set<delivery_state>([
+const valid_pcomp_states = new Set<pcomp_delivery_state>([
   'not_started',
   'in_progress',
   'implemented',
+]);
+
+const valid_fchain_states = new Set<fchain_delivery_state>([
+  'not_started',
+  'in_progress',
   'verified',
 ]);
 
@@ -388,11 +396,15 @@ export function load_progress_file(workspace_root: string): progress_load_result
     for (const [id, raw_val] of Object.entries(raw_data as Record<string, unknown>)) {
       if (raw_val && typeof raw_val === 'object' && !Array.isArray(raw_val)) {
         const obj = raw_val as { state?: unknown; note?: unknown };
-        if (typeof obj.state === 'string' && valid_delivery_states.has(obj.state as delivery_state)) {
+        const state_str = typeof obj.state === 'string' ? obj.state : '';
+        const is_valid_state =
+          (id.startsWith('pcomp_') && valid_pcomp_states.has(state_str as pcomp_delivery_state)) ||
+          (id.startsWith('fchain_') && valid_fchain_states.has(state_str as fchain_delivery_state));
+        if (is_valid_state) {
           entries[id] =
             typeof obj.note === 'string' && obj.note.trim().length > 0
-              ? { state: obj.state as delivery_state, note: obj.note }
-              : { state: obj.state as delivery_state };
+              ? { state: state_str as delivery_state, note: obj.note }
+              : { state: state_str as delivery_state };
         }
       }
     }
@@ -406,8 +418,139 @@ export function load_progress_file(workspace_root: string): progress_load_result
   };
 }
 
+const agents_start_marker = '<!-- specloom:start -->';
+const agents_end_marker = '<!-- specloom:end -->';
+
 /**
- * Initializes `.specloom/` phase folders, bundled schemas, and portable skills idempotently.
+ * Reads optional `.specloom/overview.md` providing high-level project summary and tagline.
+ */
+export function load_project_overview(workspace_root: string): project_overview | undefined {
+  const rel_file = '.specloom/overview.md';
+  const abs_file = join(workspace_root, '.specloom', 'overview.md');
+  if (!existsSync(abs_file)) {
+    return undefined;
+  }
+
+  const raw = readFileSync(abs_file, 'utf8');
+  let name = '';
+  let tagline: string | undefined;
+  let body = raw;
+
+  const fm_match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (fm_match) {
+    try {
+      const parsed = parse_yaml(fm_match[1]) as Record<string, unknown> | null;
+      if (parsed && typeof parsed === 'object') {
+        if (typeof parsed.name === 'string' && parsed.name.trim()) {
+          name = parsed.name.trim();
+        }
+        if (typeof parsed.tagline === 'string' && parsed.tagline.trim()) {
+          tagline = parsed.tagline.trim();
+        }
+      }
+    } catch {
+      // Keep default fallback values if YAML frontmatter is malformed
+    }
+    body = fm_match[2];
+  }
+
+  return {
+    name: name || basename(workspace_root),
+    ...(tagline ? { tagline } : {}),
+    body: body.trim(),
+    file: rel_file,
+  };
+}
+
+function build_default_overview(workspace_root: string): string {
+  let pkg_name = '';
+  let pkg_desc = '';
+  const pkg_path = join(workspace_root, 'package.json');
+  if (existsSync(pkg_path)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkg_path, 'utf8')) as {
+        name?: unknown;
+        description?: unknown;
+      };
+      if (typeof pkg.name === 'string' && pkg.name.trim()) pkg_name = pkg.name.trim();
+      if (typeof pkg.description === 'string' && pkg.description.trim()) {
+        pkg_desc = pkg.description.trim();
+      }
+    } catch {
+      // Ignore malformed package.json
+    }
+  }
+
+  const project_name = pkg_name || basename(workspace_root);
+  const tagline = pkg_desc || 'High-level system boundaries and Arcadia specifications';
+  return `---
+name: ${project_name}
+tagline: ${tagline}
+---
+
+## What It Is
+Describe what this system does, who uses it, and the core problem it solves in 2–3 sentences.
+
+## Scope & Boundaries
+- **In scope:** Core capabilities covered by \`.specloom/\`.
+- **Out of scope:** Adjacent systems or legacy areas excluded from this baseline.
+`;
+}
+
+function to_prefixed_skill_content(skill_dir: string, content: string): string {
+  return content.replace(
+    /^(---\r?\n[\s\S]*?\bname:\s*)([^\r\n]+)/,
+    (_match, prefix: string) => `${prefix}specloom_${skill_dir}`,
+  );
+}
+
+function build_agents_md_block(): string {
+  return `${agents_start_marker}
+## SpecLoom Specification & Delivery Workflow
+- **Source of truth:** Arcadia specs live in \`.specloom/\` (\`01_operational_capabilities\` .. \`05_functional_chains\`), with optional \`.specloom/overview.md\` and \`.specloom/progress.yaml\`.
+- **Inspect first:** Run \`specloom status --progress\` for topological build waves and load minimal slice context with \`specloom context <id> --format md\`.
+- **Validate changes:** Run \`specloom check\` before finishing any code or spec task.
+- **Human handshakes:** Never run \`specloom handshake\` without explicit human confirmation.
+- **Progress tracking:** Update \`.specloom/progress.yaml\` directly for modules (\`pcomp_*\`: \`not_started | in_progress | implemented\`) and automated chain tests (\`fchain_*\`: \`not_started | in_progress | verified\`).
+- **Native skills:** Use \`.agents/skills/specloom_*/SKILL.md\` when authoring phase artifacts or coordinating parallel workers.
+${agents_end_marker}`;
+}
+
+function upsert_agents_md(
+  workspace_root: string,
+  mode: 'init' | 'upgrade',
+): 'created' | 'updated' | 'skipped' {
+  const abs_path = join(workspace_root, 'AGENTS.md');
+  const block = build_agents_md_block();
+
+  if (!existsSync(abs_path)) {
+    write_spec_file(abs_path, `# Agent Guidelines\n\n${block}\n`);
+    return 'created';
+  }
+
+  const existing = readFileSync(abs_path, 'utf8');
+  const start_idx = existing.indexOf(agents_start_marker);
+  const end_idx = existing.indexOf(agents_end_marker);
+
+  if (start_idx >= 0) {
+    if (mode === 'init') {
+      return 'skipped';
+    }
+    if (end_idx > start_idx) {
+      const updated = `${existing.slice(0, start_idx)}${block}${existing.slice(end_idx + agents_end_marker.length)}`;
+      write_spec_file(abs_path, updated);
+      return 'updated';
+    }
+    return 'skipped';
+  }
+
+  const trimmed = existing.replace(/\s*$/, '');
+  write_spec_file(abs_path, `${trimmed}\n\n${block}\n`);
+  return 'updated';
+}
+
+/**
+ * Initializes `.specloom/` phase folders, project overview, bundled schemas, native IDE skills, and `AGENTS.md` idempotently.
  */
 export function init_workspace(workspace_root: string): init_result {
   const specloom_dir = join(workspace_root, '.specloom');
@@ -421,6 +564,14 @@ export function init_workspace(workspace_root: string): init_result {
       mkdirSync(abs_dir, { recursive: true });
       created_dirs.push(`.specloom/${phase_dir}`);
     }
+  }
+
+  const overview_abs = join(specloom_dir, 'overview.md');
+  if (existsSync(overview_abs)) {
+    skipped_files.push('.specloom/overview.md');
+  } else {
+    write_spec_file(overview_abs, build_default_overview(workspace_root));
+    copied_files.push('.specloom/overview.md');
   }
 
   const package_root = resolve_package_root();
@@ -441,13 +592,22 @@ export function init_workspace(workspace_root: string): init_result {
 
   const bundled_skills = load_bundled_skills();
   for (const [skill_rel, skill_content] of Object.entries(bundled_skills)) {
-    const target_path = join(workspace_root, 'skills', skill_rel);
+    const skill_dir = skill_rel.split('/')[0];
+    const native_rel = `.agents/skills/specloom_${skill_dir}/SKILL.md`;
+    const target_path = join(workspace_root, native_rel);
     if (existsSync(target_path)) {
-      skipped_files.push(`skills/${skill_rel}`);
+      skipped_files.push(native_rel);
     } else {
-      write_spec_file(target_path, skill_content);
-      copied_files.push(`skills/${skill_rel}`);
+      write_spec_file(target_path, to_prefixed_skill_content(skill_dir, skill_content));
+      copied_files.push(native_rel);
     }
+  }
+
+  const agents_outcome = upsert_agents_md(workspace_root, 'init');
+  if (agents_outcome === 'skipped') {
+    skipped_files.push('AGENTS.md');
+  } else {
+    copied_files.push('AGENTS.md');
   }
 
   return {
@@ -459,7 +619,7 @@ export function init_workspace(workspace_root: string): init_result {
 }
 
 /**
- * Refreshes bundled schemas and portable skills in a workspace without touching `.specloom/` specs.
+ * Refreshes bundled schemas, native `.agents/skills/`, and `AGENTS.md` SpecLoom guidance without touching `.specloom/` specs.
  */
 export function upgrade_workspace(workspace_root: string): upgrade_result {
   const package_root = resolve_package_root();
@@ -477,8 +637,25 @@ export function upgrade_workspace(workspace_root: string): upgrade_result {
 
   const bundled_skills = load_bundled_skills();
   for (const [skill_rel, skill_content] of Object.entries(bundled_skills)) {
-    write_spec_file(join(workspace_root, 'skills', skill_rel), skill_content);
-    updated_files.push(`skills/${skill_rel}`);
+    const skill_dir = skill_rel.split('/')[0];
+    const native_rel = `.agents/skills/specloom_${skill_dir}/SKILL.md`;
+    write_spec_file(
+      join(workspace_root, native_rel),
+      to_prefixed_skill_content(skill_dir, skill_content),
+    );
+    updated_files.push(native_rel);
+
+    // Backwards compatibility: refresh legacy top-level skills/ if already present in workspace
+    const legacy_rel = `skills/${skill_rel}`;
+    if (existsSync(join(workspace_root, legacy_rel))) {
+      write_spec_file(join(workspace_root, legacy_rel), skill_content);
+      updated_files.push(legacy_rel);
+    }
+  }
+
+  const agents_outcome = upsert_agents_md(workspace_root, 'upgrade');
+  if (agents_outcome !== 'skipped') {
+    updated_files.push('AGENTS.md');
   }
 
   return {
@@ -963,7 +1140,9 @@ export function validate_workspace(
       ) {
         for (const entry_id of Object.keys(progress_file.raw_data as Record<string, unknown>)) {
           const art = artifact_by_id.get(entry_id);
-          if (!art || (art.type !== 'physical_component' && art.type !== 'functional_chain')) {
+          const is_valid_target =
+            art && (art.type === 'physical_component' || art.type === 'functional_chain');
+          if (!is_valid_target) {
             errors.push({
               file: progress_file.file,
               artifact_id: entry_id,
@@ -974,10 +1153,7 @@ export function validate_workspace(
           }
           const entry = progress_file.entries[entry_id];
           if (!entry) continue;
-          if (
-            art.type === 'physical_component' &&
-            (entry.state === 'implemented' || entry.state === 'verified')
-          ) {
+          if (art.type === 'physical_component' && entry.state === 'implemented') {
             const missing_cp = (art.frontmatter.code_paths ?? []).filter(
               (cp) => !path_exists(workspace_root, cp),
             );

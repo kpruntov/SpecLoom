@@ -1,11 +1,13 @@
 import {
   type delivery_progress_summary,
   type export_result,
+  type fchain_delivery_state,
   type handshake_result,
   type impact_report,
   type init_result,
   type onboard_result,
   type open_decision_record,
+  type pcomp_delivery_state,
   type readiness_rollup,
   type stale_child_entry,
   type upgrade_result,
@@ -102,8 +104,12 @@ function format_grouped_open_decisions(open_decisions: open_decision_record[]): 
   return lines;
 }
 
-function format_delivery_counts(counts: Record<'not_started' | 'in_progress' | 'implemented' | 'verified', number>): string {
-  return `not_started=${counts.not_started}, in_progress=${counts.in_progress}, implemented=${counts.implemented}, verified=${counts.verified}`;
+function format_pcomp_counts(counts: Record<pcomp_delivery_state, number>): string {
+  return `not_started=${counts.not_started}, in_progress=${counts.in_progress}, implemented=${counts.implemented}`;
+}
+
+function format_fchain_counts(counts: Record<fchain_delivery_state, number>): string {
+  return `not_started=${counts.not_started}, in_progress=${counts.in_progress}, verified=${counts.verified}`;
 }
 
 /**
@@ -114,8 +120,8 @@ export function format_delivery_progress(summary: delivery_progress_summary): st
   lines.push(
     `Delivery Progress (${summary.has_progress_file ? '.specloom/progress.yaml' : 'derived from files and depends_on'})`,
   );
-  lines.push(`  Physical components: ${format_delivery_counts(summary.pcomp_counts)}`);
-  lines.push(`  Functional chains: ${format_delivery_counts(summary.fchain_counts)}`);
+  lines.push(`  Physical components (implementation): ${format_pcomp_counts(summary.pcomp_counts)}`);
+  lines.push(`  Functional chains (verification): ${format_fchain_counts(summary.fchain_counts)}`);
   lines.push('');
   lines.push('Dependency Waves (by pcomp.depends_on):');
 
@@ -206,8 +212,8 @@ export function format_status_summary(
     const dp = options.delivery_progress;
     lines.push('');
     lines.push('Delivery Progress (.specloom/progress.yaml):');
-    lines.push(`  - Physical components: ${format_delivery_counts(dp.pcomp_counts)}`);
-    lines.push(`  - Functional chains: ${format_delivery_counts(dp.fchain_counts)}`);
+    lines.push(`  - Physical components (implementation): ${format_pcomp_counts(dp.pcomp_counts)}`);
+    lines.push(`  - Functional chains (verification): ${format_fchain_counts(dp.fchain_counts)}`);
     const active = [
       ...dp.physical_components.filter((p) => p.state === 'in_progress'),
       ...dp.functional_chains.filter((f) => f.state === 'in_progress'),

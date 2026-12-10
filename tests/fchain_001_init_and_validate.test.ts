@@ -35,22 +35,36 @@ afterEach(() => {
 });
 
 describe('fchain_001: Initialize workspace and validate specification integrity', () => {
-  it('scaffolds five phase folders, schemas, and skills idempotently without overwriting specs', () => {
+  it('scaffolds five phase folders, overview, schemas, native .agents skills, and AGENTS.md idempotently without overwriting specs', () => {
     const root = make_temp_dir();
     const first = init_workspace(root);
 
     expect(first.created_dirs).toHaveLength(5);
     expect(existsSync(join(root, '.specloom/01_operational_capabilities'))).toBe(true);
     expect(existsSync(join(root, '.specloom/05_functional_chains'))).toBe(true);
+    expect(existsSync(join(root, '.specloom/overview.md'))).toBe(true);
     expect(existsSync(join(root, 'schemas/operational_capability.schema.json'))).toBe(true);
-    expect(existsSync(join(root, 'skills/operational_capabilities/SKILL.md'))).toBe(true);
+    expect(existsSync(join(root, '.agents/skills/specloom_operational_capabilities/SKILL.md'))).toBe(
+      true,
+    );
+    expect(readFileSync(join(root, '.agents/skills/specloom_operational_capabilities/SKILL.md'), 'utf8')).toContain(
+      'name: specloom_operational_capabilities',
+    );
+    expect(existsSync(join(root, 'AGENTS.md'))).toBe(true);
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('<!-- specloom:start -->');
 
     const custom_oc_path = join(root, '.specloom/01_operational_capabilities/oc_001_custom.md');
     writeFileSync(custom_oc_path, 'custom_marker', 'utf8');
+    writeFileSync(join(root, '.specloom/overview.md'), 'custom_overview', 'utf8');
+    const agents_before = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
     const second = init_workspace(root);
     expect(second.created_dirs).toHaveLength(0);
+    expect(second.skipped_files).toContain('.specloom/overview.md');
+    expect(second.skipped_files).toContain('AGENTS.md');
     expect(readFileSync(custom_oc_path, 'utf8')).toBe('custom_marker');
+    expect(readFileSync(join(root, '.specloom/overview.md'), 'utf8')).toBe('custom_overview');
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe(agents_before);
   });
 
   it('rejects malformed frontmatter, duplicate IDs, and broken references', () => {
@@ -954,24 +968,51 @@ sequenceDiagram
     writeFileSync(join(temp_ws, 'vitest.config.ts'), 'export default {};\n', 'utf8');
 
     const progress_path = join(temp_ws, '.specloom', 'progress.yaml');
+    rmSync(progress_path, { force: true });
+    const baseline_drift = validate_workspace(temp_ws).drift_ids;
     writeFileSync(
       progress_path,
       `pcomp_003:
-  state: verified
+  state: implemented
   note: "Storage layer complete"
 fchain_001:
-  state: implemented
+  state: verified
 `,
       'utf8',
     );
     const valid_report = validate_workspace(temp_ws);
     expect(valid_report.errors).toEqual([]);
-    expect(valid_report.drift_ids).toEqual([]);
+    expect(valid_report.drift_ids).toEqual(baseline_drift);
 
     // Invalid schema entry triggers invalid_progress_file
     writeFileSync(progress_path, 'pcomp_003:\n  state: invalid_state\n', 'utf8');
     const bad_schema_report = validate_workspace(temp_ws);
     expect(bad_schema_report.errors.some((e) => e.code === 'invalid_progress_file')).toBe(true);
+
+    // V-Model split: pcomp cannot use 'verified'; fchain cannot use 'implemented'; sc/lcomp rejected
+    writeFileSync(progress_path, 'pcomp_003:\n  state: verified\n', 'utf8');
+    const bad_pcomp_state = validate_workspace(temp_ws);
+    expect(bad_pcomp_state.errors.some((e) => e.code === 'invalid_progress_file')).toBe(true);
+
+    writeFileSync(progress_path, 'fchain_001:\n  state: implemented\n', 'utf8');
+    const bad_fchain_state = validate_workspace(temp_ws);
+    expect(bad_fchain_state.errors.some((e) => e.code === 'invalid_progress_file')).toBe(true);
+
+    writeFileSync(progress_path, 'sc_001:\n  state: verified\n', 'utf8');
+    const bad_sc_entry = validate_workspace(temp_ws);
+    expect(
+      bad_sc_entry.errors.some(
+        (e) => e.code === 'invalid_progress_file' || e.code === 'broken_progress_reference',
+      ),
+    ).toBe(true);
+
+    writeFileSync(progress_path, 'lcomp_001:\n  state: verified\n', 'utf8');
+    const bad_lcomp_entry = validate_workspace(temp_ws);
+    expect(
+      bad_lcomp_entry.errors.some(
+        (e) => e.code === 'invalid_progress_file' || e.code === 'broken_progress_reference',
+      ),
+    ).toBe(true);
 
     // Unknown or non-pcomp/fchain key triggers broken_progress_reference
     writeFileSync(progress_path, 'pcomp_999:\n  state: in_progress\n', 'utf8');

@@ -4,15 +4,32 @@
   "type": "object",
   "additionalProperties": false,
   "patternProperties": {
-    "^(pcomp|fchain)_[0-9]{3}$": {
+    "^pcomp_[0-9]{3}$": {
       "type": "object",
       "additionalProperties": false,
       "required": ["state"],
       "properties": {
         "state": {
           "type": "string",
-          "enum": ["not_started", "in_progress", "implemented", "verified"],
-          "description": "Coarse delivery state for a physical component or functional chain."
+          "enum": ["not_started", "in_progress", "implemented"],
+          "description": "Implementation state for a physical component."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional short handoff note for resuming work in a later session."
+        }
+      }
+    },
+    "^fchain_[0-9]{3}$": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "verified"],
+          "description": "Verification state for a functional chain (automated tests)."
         },
         "note": {
           "type": "string",

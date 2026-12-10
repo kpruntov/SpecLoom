@@ -68,6 +68,11 @@
     border: var(--border); border-radius: 999px; padding: 3px 12px; background: var(--white);
   }
   header nav a:hover { border-color: var(--clay); color: var(--clay); }
+  .page-tabs { display: inline-flex; border: var(--border); border-radius: 999px; overflow: hidden; background: var(--white); margin-top: 16px; }
+  .page-tabs button { border: 0; background: transparent; font-family: var(--mono); font-size: 12px; padding: 6px 15px; cursor: pointer; color: var(--gray-700); }
+  .page-tabs button + button { border-left: 1px solid var(--gray-300); }
+  .page-tabs button[aria-selected=true] { background: var(--slate); color: var(--ivory); }
+  .page-tabs button:hover:not([aria-selected=true]) { color: var(--clay); }
 
   /* ---------- sections ---------- */
   section { margin-bottom: 56px; scroll-margin-top: 20px; }
@@ -75,8 +80,15 @@
   .section-lead { font-size: 13.5px; color: var(--gray-500); margin: 0 0 6px; max-width: 760px; }
   hr.rule { border: none; border-top: 1px solid var(--gray-300); margin: 8px 0 22px; }
 
-  /* ---------- summary band ---------- */
-  .summary-band { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  /* ---------- summary band + overview ---------- */
+  .overview-box { background: var(--white); border: var(--border); border-radius: var(--radius-panel); padding: 16px 20px; margin-bottom: 18px; }
+  .overview-box h3 { font-family: var(--serif); font-weight: 500; font-size: 16px; margin: 10px 0 4px; color: var(--slate); }
+  .overview-box h3:first-child { margin-top: 0; }
+  .overview-box p { font-size: 13.5px; color: var(--gray-700); margin: 0 0 8px; max-width: 920px; }
+  .overview-box ul { margin: 4px 0 6px; padding-left: 18px; font-size: 13.5px; color: var(--gray-700); }
+  .overview-box li { margin-bottom: 4px; }
+  .overview-meta { font-family: var(--mono); font-size: 11px; color: var(--gray-500); margin-top: 6px; }
+  .summary-band { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
   @media (max-width: 820px) { .summary-band { grid-template-columns: repeat(2, 1fr); } }
   .stat-card { background: var(--white); border: var(--border); border-radius: var(--radius-panel); padding: 18px 22px 16px; }
   .stat-card .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-500); }
@@ -199,6 +211,10 @@
   .flag { font-family: var(--mono); font-size: 10.5px; border-radius: 4px; padding: 0 5px; line-height: 15px; margin-right: 5px; border: 1px solid var(--gray-300); color: var(--gray-700); background: var(--gray-100); display: inline-block; }
   .flag.gap { border: 1px dashed var(--rust); color: var(--rust); background: rgba(176,74,63,0.05); }
   .flag.q { border-color: var(--clay); color: #8A3F25; background: rgba(217,119,87,0.12); }
+  .flag.verified { color: var(--olive); border-color: var(--olive); background: rgba(120,140,93,0.10); }
+  .flag.implemented { color: var(--slate); border-color: var(--slate); background: rgba(20,20,19,0.08); }
+  .flag.in_progress { color: #8A3F25; border-color: var(--clay); background: rgba(217,119,87,0.12); }
+  .flag.not_started { color: var(--gray-500); border-color: var(--gray-300); background: var(--gray-100); }
   @media (max-width: 760px) { table.list .lup, table.list .lflags { display: none; } }
 
   .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; font-size: 12px; color: var(--gray-700); }
@@ -291,7 +307,15 @@
 
   /* ---------- decisions + report + delivery ---------- */
   .rows { background: var(--white); border: var(--border); border-radius: var(--radius-panel); overflow: hidden; }
+  .delivery-actions { display: flex; gap: 8px; margin: 0 0 12px; align-items: center; flex-wrap: wrap; }
   .delivery-group { margin-bottom: 14px; }
+  details.delivery-group { margin-top: 0; }
+  details.delivery-group > summary.delivery-group-head { list-style: none; cursor: pointer; user-select: none; border-bottom: 0; }
+  details.delivery-group[open] > summary.delivery-group-head { border-bottom: 1px solid var(--gray-300); }
+  details.delivery-group > summary.delivery-group-head::-webkit-details-marker { display: none; }
+  .delivery-chev { display: inline-block; width: 14px; color: var(--gray-500); }
+  details.delivery-group[open] .delivery-chev::before { content: '▾'; }
+  details.delivery-group:not([open]) .delivery-chev::before { content: '▸'; }
   .delivery-group-head { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gray-700); background: var(--gray-100); padding: 7px 18px; border-top: 1px solid var(--gray-300); border-bottom: 1px solid var(--gray-300); display: flex; justify-content: space-between; align-items: center; }
   .delivery-group-head:first-child { border-top: 0; }
   .row.delivery { grid-template-columns: 96px 112px minmax(0, 1fr) auto; align-items: center; }
@@ -312,6 +336,15 @@
   .row .detail { font-size: 13px; color: var(--gray-700); }
   .row .detail .tags { margin-top: 6px; }
   .empty-note { padding: 18px; color: var(--gray-500); font-size: 13.5px; }
+
+  /* ---------- guide ---------- */
+  .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .guide-card { background: var(--white); border: var(--border); border-radius: var(--radius-panel); padding: 18px 20px; }
+  .guide-card h3 { font-family: var(--serif); font-weight: 500; font-size: 18px; margin: 0 0 8px; }
+  .guide-card p, .guide-card li { font-size: 13.5px; color: var(--gray-700); margin: 0 0 8px; }
+  .guide-card ul { padding-left: 18px; margin: 6px 0 0; }
+  .path-step { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--clay); }
+
   footer { font-size: 12px; color: var(--gray-500); margin-top: 24px; }
 
   /* ---------- reader ---------- */
@@ -384,7 +417,11 @@
       <span class="pill" id="health"></span>
     </div>
     <p class="lead" id="lead"></p>
-    <nav>
+    <div class="page-tabs" id="page-tabs" role="tablist" aria-label="Page views">
+      <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="guide" aria-selected="false">How it works</button>
+    </div>
+    <nav id="overview-nav">
       <a href="#trace">Traceability</a>
       <a href="#coverage">Coverage</a>
       <a href="#delivery">Delivery</a>
@@ -396,6 +433,8 @@
     </nav>
   </header>
 
+  <div id="tab-overview">
+  <div id="project-overview" hidden></div>
   <section id="summary"><div class="summary-band" id="stats"></div></section>
 
   <section id="trace" data-view="graph">
@@ -418,7 +457,8 @@
           <span><i class="chip agreed"></i> agreed</span>
           <span><i class="chip"></i> draft</span>
           <span><i class="chip modified"></i> modified since agreement</span>
-          <span><span class="pill small verified">verified</span> delivery state (bottom-right)</span>
+          <span><span class="pill small implemented">implemented</span> module built</span>
+          <span><span class="pill small verified">verified</span> chain tested</span>
           <span><i class="line"></i> realizes / exercises / executes</span>
           <span><i class="line dash"></i> mentioned in the text</span>
           <span><i class="line hot"></i> selected lineage</span>
@@ -444,7 +484,7 @@
 
   <section id="delivery">
     <h2>Delivery</h2>
-    <p class="section-lead">Implementation waves derived from <code>pcomp.depends_on</code>, on-disk code/test presence, and optional <code>.specloom/progress.yaml</code> states.</p>
+    <p class="section-lead">Implementation waves for physical modules (<code>not_started → in_progress → implemented</code>) derived from <code>pcomp.depends_on</code>, paired with functional chain verification (<code>not_started → in_progress → verified</code>).</p>
     <hr class="rule">
     <div id="delivery-content"></div>
   </section>
@@ -483,6 +523,68 @@
     <hr class="rule">
     <div class="rows" id="report-rows"></div>
   </section>
+  </div>
+
+  <div id="tab-guide" hidden>
+    <section>
+      <h2>The Golden Path</h2>
+      <p class="section-lead">SpecLoom is built for <strong>team communication and long-term robustness</strong>, not just writing specs. AI agents draft quickly, humans take explicit agreements, and the system evolves cleanly over time.</p>
+      <hr class="rule">
+      <div class="rows" style="margin-bottom:28px">
+        <div class="row">
+          <div class="path-step">01 · Frame</div>
+          <div class="what"><strong>Start with the big picture (<code>.specloom/overview.md</code> &amp; <code>01 oc</code>)</strong><span class="where">Describe what the system is and isn't in 3 sentences, then agree on real-world missions and actors before discussing code or frameworks.</span></div>
+        </div>
+        <div class="row">
+          <div class="path-step">02 · Review</div>
+          <div class="what"><strong>Generate fast, review carefully (<code>02 sc → 05 fchain</code>)</strong><span class="where">Let agents draft capabilities, boundaries, and sequences—then read every boundary and criterion yourself. Accepting generated specs without understanding them hides wrong behavior that costs far more to fix later.</span></div>
+        </div>
+        <div class="row">
+          <div class="path-step">03 · Agree</div>
+          <div class="what"><strong>Take real agreements with your team (<code>specloom handshake</code>)</strong><span class="where">Treat handshakes as genuine team alignment, not a checkbox. Surface and resolve <code>open_decisions</code> with owners before locking a baseline.</span></div>
+        </div>
+        <div class="row">
+          <div class="path-step">04 · Build</div>
+          <div class="what"><strong>Build in waves, prove by slice (<code>status --progress</code> &amp; <code>context</code>)</strong><span class="where">Implement modules wave by wave (<code>Wave 0 → N</code>), feed agents narrow <code>context_pack</code> slices instead of whole specs, and prove each <code>fchain_*</code> with real automated tests.</span></div>
+        </div>
+        <div class="row">
+          <div class="path-step">05 · Evolve</div>
+          <div class="what"><strong>Change deliberately over time (<code>impact</code> → edit → re-align)</strong><span class="where">Months later, run <code>specloom impact &lt;id&gt;</code> to trace blast radius, update only affected files, inspect drift (<code>modified</code> + stale children) with the team, and re-handshake.</span></div>
+        </div>
+      </div>
+
+      <h2>Tips, Tricks &amp; Good Practices</h2>
+      <p class="section-lead">Habits that keep architecture honest across sessions and teammates.</p>
+      <hr class="rule">
+      <div class="guide-grid">
+        <div class="guide-card">
+          <h3>Specs Are for Shared Understanding</h3>
+          <p>Walk through this HTML overview together in reviews. Click any node in <strong>Traceability</strong> to verify its upstream mission, interfaces, and test slices in seconds.</p>
+        </div>
+        <div class="guide-card">
+          <h3>Keep Modules Small &amp; Disjoint</h3>
+          <p>Give each <code>pcomp_*</code> disjoint <code>code_paths</code> and clear <code>depends_on</code> links. Parallel agents never step on each other, and waves stay self-ordering.</p>
+        </div>
+        <div class="guide-card">
+          <h3>Specs Are Contracts, Progress Is Ephemeral</h3>
+          <p>Acceptance boxes stay unticked inside <code>.specloom/01..05/</code> because those specs are hashed contracts. Track live session coding state in optional <code>.specloom/progress.yaml</code> without touching specs.</p>
+        </div>
+        <div class="guide-card">
+          <h3>Use Lint &amp; Brownfield Slicing Wisely</h3>
+          <p>Run <code>specloom check --lint</code> to keep sentences short and criteria sharp (3–5 checks), <code>status --decisions</code> to clear blockers, and <code>specloom onboard</code> to add SpecLoom one slice at a time on existing codebases.</p>
+        </div>
+        <div class="guide-card">
+          <h3>Working in Parallel (Team Rules)</h3>
+          <ul>
+            <li>Cut parallel stories by <code>pcomp_*</code> (disjoint <code>code_paths</code>), not across the same module.</li>
+            <li>If a shared requirement changes mid-story, run <code>specloom impact &lt;id&gt;</code>, align with affected teammates, and land it via a tiny spec-first PR.</li>
+            <li>Never run <code>specloom handshake</code> on a feature branch—handshake once on <code>main</code> after merge to avoid <code>agreed_hash</code> collisions.</li>
+            <li>Update <code>.specloom/progress.yaml</code> when a story merges (not every transient step), and rebase + run <code>specloom check</code> before merging.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <footer id="footer"></footer>
 </div>
@@ -523,6 +625,7 @@ const $ = (id) => document.getElementById(id);
 const PREF_KEY = 'specviz:v2';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) ?? {}; } catch { return {}; } })();
 const state = {
+  tab: 'overview',
   sel: null, query: '', status: 'all',
   view: saved.view === 'list' ? 'list' : 'graph',
   cols: saved.cols && typeof saved.cols === 'object' ? saved.cols : {},
@@ -556,14 +659,71 @@ const idChip = (id) => {
   return h('button', { class: 'tag', title: n ? n.title : id, onclick: () => select(id, true) }, id);
 };
 
+function inlineText(text) {
+  const frag = document.createDocumentFragment();
+  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) frag.append(text.slice(last, m.index));
+    const tok = m[0];
+    if (tok.startsWith('**')) frag.append(h('strong', {}, tok.slice(2, -2)));
+    else frag.append(h('code', {}, tok.slice(1, -1)));
+    last = m.index + tok.length;
+  }
+  if (last < text.length) frag.append(text.slice(last));
+  return frag;
+}
+
+function renderOverviewBox(body) {
+  const host = document.getElementById('project-overview');
+  host.replaceChildren();
+  const trimmed = (body || '').trim();
+  if (!trimmed) { host.hidden = true; return; }
+  const box = h('div', { class: 'overview-box' });
+  let list = null;
+  let paraLines = [];
+  const flushPara = () => {
+    if (!paraLines.length) return;
+    box.append(h('p', {}, inlineText(paraLines.join(' '))));
+    paraLines = [];
+  };
+  const flushList = () => { list = null; };
+  for (const raw of trimmed.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); continue; }
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    if (heading) { flushPara(); flushList(); box.append(h('h3', {}, heading[1])); continue; }
+    const bullet = line.match(/^[-*]\s+(.+)$/);
+    if (bullet) {
+      flushPara();
+      if (!list) { list = h('ul', {}); box.append(list); }
+      list.append(h('li', {}, inlineText(bullet[1])));
+      continue;
+    }
+    flushList();
+    paraLines.push(line);
+  }
+  flushPara();
+  if (!box.childNodes.length) { host.hidden = true; return; }
+  host.append(box);
+  host.hidden = false;
+}
+
 /* ---------- header + stats ---------- */
 function renderHeader() {
   const s = G.stats;
+  const ov = G.overview;
   document.getElementById('eyebrow').textContent = `SpecLoom · Arcadia overview · ${G.project}`;
-  document.getElementById('title').textContent = 'Capability map';
+  document.getElementById('title').textContent = ov?.name ? ov.name : 'Capability map';
   document.title = `SpecLoom overview — ${G.project}`;
-  document.getElementById('lead').textContent =
-    `Resolved from ${plural(s.artifacts, 'artifact')} in .specloom/ on ${new Date(G.generatedAt).toLocaleString()}. Regenerate with specloom export --format html.`;
+  const lead = document.getElementById('lead');
+  const metaText = `Resolved from ${plural(s.artifacts, 'artifact')} in .specloom/ on ${new Date(G.generatedAt).toLocaleString()}. Regenerate with specloom export --format html.`;
+  if (ov?.tagline) {
+    lead.replaceChildren(ov.tagline, h('div', { class: 'overview-meta' }, metaText));
+  } else {
+    lead.textContent = metaText;
+  }
+  renderOverviewBox(ov?.body);
   const health = document.getElementById('health');
   health.classList.add(s.errors ? 'bad' : 'ok');
   health.textContent = s.errors ? `✕ ${plural(s.errors, 'error')}` : `✓ graph resolves · ${plural(s.warnings, 'warning')}`;
@@ -591,18 +751,21 @@ function renderStats() {
     const dp = G.deliveryProgress;
     const pTotal = dp.physical_components.length;
     const fTotal = dp.functional_chains.length;
-    const dTotal = Math.max(1, pTotal + fTotal);
-    const verified = dp.pcomp_counts.verified + dp.fchain_counts.verified;
-    const implemented = dp.pcomp_counts.implemented + dp.fchain_counts.implemented;
-    const inProgress = dp.pcomp_counts.in_progress + dp.fchain_counts.in_progress;
+    const pDenom = Math.max(1, pTotal);
+    const fDenom = Math.max(1, fTotal);
     document.getElementById('stats').append(
-      card(verified === pTotal + fTotal && pTotal + fTotal > 0 ? 'ok' : '', 'Delivery',
-        [String(verified), h('small', {}, ` / ${pTotal + fTotal}`)],
-        `${dp.pcomp_counts.verified}/${pTotal} modules · ${dp.fchain_counts.verified}/${fTotal} chains verified`,
+      card(dp.pcomp_counts.implemented === pTotal && pTotal > 0 ? 'ok' : '', 'Implementation',
+        [String(dp.pcomp_counts.implemented), h('small', {}, ` / ${pTotal}`)],
+        `modules implemented · ${dp.pcomp_counts.in_progress} in progress · ${dp.pcomp_counts.not_started} not started`,
         h('div', { class: 'bar' },
-          verified ? h('i', { style: `width:${(verified / dTotal) * 100}%;background:var(--olive)`, title: `verified: ${verified}` }) : null,
-          implemented ? h('i', { style: `width:${(implemented / dTotal) * 100}%;background:var(--slate)`, title: `implemented: ${implemented}` }) : null,
-          inProgress ? h('i', { style: `width:${(inProgress / dTotal) * 100}%;background:var(--clay)`, title: `in_progress: ${inProgress}` }) : null)),
+          dp.pcomp_counts.implemented ? h('i', { style: `width:${(dp.pcomp_counts.implemented / pDenom) * 100}%;background:var(--slate)`, title: `implemented: ${dp.pcomp_counts.implemented}` }) : null,
+          dp.pcomp_counts.in_progress ? h('i', { style: `width:${(dp.pcomp_counts.in_progress / pDenom) * 100}%;background:var(--clay)`, title: `in_progress: ${dp.pcomp_counts.in_progress}` }) : null)),
+      card(dp.fchain_counts.verified === fTotal && fTotal > 0 ? 'ok' : '', 'Verification',
+        [String(dp.fchain_counts.verified), h('small', {}, ` / ${fTotal}`)],
+        `chains verified · ${dp.fchain_counts.in_progress} in progress · ${dp.fchain_counts.not_started} not started`,
+        h('div', { class: 'bar' },
+          dp.fchain_counts.verified ? h('i', { style: `width:${(dp.fchain_counts.verified / fDenom) * 100}%;background:var(--olive)`, title: `verified: ${dp.fchain_counts.verified}` }) : null,
+          dp.fchain_counts.in_progress ? h('i', { style: `width:${(dp.fchain_counts.in_progress / fDenom) * 100}%;background:var(--clay)`, title: `in_progress: ${dp.fchain_counts.in_progress}` }) : null)),
     );
   }
 }
@@ -827,9 +990,24 @@ function applyState() {
   document.body.classList.toggle('has-sel', Boolean(sel));
 }
 
+function setTab(tab) {
+  state.tab = tab === 'guide' ? 'guide' : 'overview';
+  $('tab-overview').hidden = state.tab !== 'overview';
+  $('tab-guide').hidden = state.tab !== 'guide';
+  $('overview-nav').hidden = state.tab !== 'overview';
+  document.querySelectorAll('#page-tabs button').forEach((b) => {
+    b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
+  });
+  if (state.tab === 'overview' && state.view === 'graph') {
+    renderBoard();
+    applyState();
+  }
+}
+
 function select(id, scroll = false) {
+  if (id && byId.has(id) && state.tab !== 'overview') setTab('overview');
   state.sel = id && byId.has(id) ? id : null;
-  history.replaceState(null, '', state.sel ? `#${state.sel}` : location.pathname + location.search);
+  history.replaceState(null, '', state.sel ? `#${state.sel}` : state.tab !== 'overview' ? `#${state.tab}` : location.pathname + location.search);
   applyState();
   if (scroll && state.sel) $('trace').scrollIntoView({ behavior: 'smooth', block: 'start' });
   if (state.sel) $(state.view === 'list' ? `row-${state.sel}` : `node-${state.sel}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -860,7 +1038,7 @@ function renderList() {
       h('td', { class: 'lup' }, up.length > 4 ? `${up.length} links` : h('div', { class: 'tags' }, up.map((id) => withStop(idChip(id))))),
       h('td', { class: 'ln', title: 'Artifacts that realize this one' }, down.length ? `↓ ${down.length}` : ''),
       h('td', { class: 'lflags' },
-        n.deliveryState ? h('span', { class: `flag${n.deliveryState === 'verified' ? '' : ' q'}`, title: n.deliveryNote ?? `Delivery: ${n.deliveryState}` }, n.deliveryState) : null,
+        n.deliveryState ? h('span', { class: `flag ${n.deliveryState}`, title: n.deliveryNote ?? `Status: ${n.deliveryState}` }, n.deliveryState) : null,
         n.gaps.map((g) => h('span', { class: 'flag gap', title: `No ${PHASE_LABEL[g].toLowerCase()} yet` }, `no ${g}`)),
         n.missingTests.length ? h('span', { class: 'flag gap', title: n.missingTests.join('\n') }, `${n.missingTests.length} tests missing`) : null,
         n.openDecisions.length ? h('span', { class: 'flag q', title: 'Open decisions in the text' }, `${n.openDecisions.length} open`) : null,
@@ -910,7 +1088,6 @@ function renderPanel(n) {
   const inc = (kind) => G.edges.filter((e) => e.to === n.id && e.kind === kind).map((e) => e.from);
   const mentioned = G.edges.filter((e) => e.kind === 'mentions' && e.from === n.id);
   const mentionedBy = G.edges.filter((e) => e.kind === 'mentions' && e.to === n.id);
-  const done = n.checks.filter((c) => c.done).length;
   add(
     h('button', { class: 'close', 'aria-label': 'Clear selection', title: 'Clear selection', onclick: () => select(null) }, '×'),
     h('div', { class: 'eyebrow' }, `${PHASE_LABEL[n.phase]} · ${n.id}`),
@@ -925,8 +1102,9 @@ function renderPanel(n) {
     n.summary ? h('p', {}, n.summary) : null);
 
   if (n.deliveryState) {
-    add(h('h4', {}, 'Delivery progress'),
-      h('div', { class: 'meta' }, h('span', { class: `pill ${n.deliveryState === 'verified' ? 'ok' : ''}` }, n.deliveryState)),
+    const progressHeading = n.phase === 'pcomp' ? 'Implementation status' : 'Verification status';
+    add(h('h4', {}, progressHeading),
+      h('div', { class: 'meta' }, h('span', { class: `pill ${n.deliveryState}` }, n.deliveryState)),
       n.deliveryNote ? h('div', { class: 'quiet' }, n.deliveryNote) : null);
   }
 
@@ -972,9 +1150,18 @@ function renderPanel(n) {
       h('details', { open: true }, h('summary', {}, 'Show'), h('ul', {}, n.openDecisions.map((d) => h('li', {}, d.text)))));
   }
   if (n.checks.length) {
-    add(h('h4', {}, 'Acceptance checks'),
-      h('div', { class: 'quiet' }, `${done} of ${n.checks.length} ticked`),
-      h('details', {}, h('summary', {}, 'Show checks'), h('ul', {}, n.checks.map((c) => h('li', {}, `${c.done ? '☑' : '☐'} ${c.text}`)))));
+    const criteriaHeading = n.phase === 'oc'
+      ? 'Mission acceptance checks'
+      : n.phase === 'sc'
+        ? 'System acceptance criteria'
+        : n.phase === 'fchain'
+          ? 'Verification criteria'
+          : 'Criteria';
+    add(h('h4', {}, `${criteriaHeading} · ${n.checks.length}`),
+      h('div', { class: 'quiet' }, 'Immutable contract defined in the agreed spec (live status is tracked in .specloom/progress.yaml).'),
+      h('details', {},
+        h('summary', {}, `Show ${plural(n.checks.length, 'criterion', 'criteria')}`),
+        h('ul', {}, n.checks.map((c) => h('li', {}, c.text)))));
   }
   if (n.tags.length) add(h('h4', {}, 'Tags'), h('div', { class: 'tags' }, n.tags.map((t) => h('span', { class: 'tag' }, t))));
 }
@@ -1009,35 +1196,39 @@ function renderDelivery() {
   }
   if (!dp.has_progress_file) {
     host.append(h('p', { class: 'quiet', style: 'margin:0 0 12px' },
-      'No .specloom/progress.yaml found — showing derived dependency waves and on-disk code/test presence. Add .specloom/progress.yaml to track in_progress, implemented, and verified states.'));
+      'No .specloom/progress.yaml found — showing derived dependency waves and on-disk code/test presence. Add .specloom/progress.yaml to track module implementation and chain verification states.'));
   }
+  const setAllOpen = (open) => host.querySelectorAll('details.delivery-group').forEach((d) => { d.open = open; });
+  host.append(h('div', { class: 'delivery-actions' },
+    h('button', { class: 'btn', onclick: () => setAllOpen(false) }, 'Collapse all'),
+    h('button', { class: 'btn', onclick: () => setAllOpen(true) }, 'Expand all')));
+
   const pcompMap = new Map(dp.physical_components.map((p) => [p.id, p]));
-  if (dp.waves.length) {
-    const waveBox = h('div', { class: 'rows delivery-group' });
-    for (const w of dp.waves) {
-      waveBox.append(h('div', { class: 'delivery-group-head' },
-        h('span', {}, `Wave ${w.wave}`),
-        h('span', {}, plural(w.pcomp_ids.length, 'module'))));
-      for (const pid of w.pcomp_ids) {
-        const p = pcompMap.get(pid);
-        if (!p) continue;
-        const present = p.code_paths.length - p.missing_code_paths.length;
-        waveBox.append(h('div', { class: 'row delivery' },
-          h('div', {}, idChip(p.id)),
-          h('div', {}, h('span', { class: `pill small ${p.state}` }, p.state)),
-          h('div', { class: 'what' },
-            p.title,
-            p.note ? h('span', { class: 'delivery-note' }, p.note) : null,
-            p.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), p.blocked_by.map(idChip)) : null),
-          h('div', { class: 'delivery-meta' }, `code ${present}/${p.code_paths.length}`)));
-      }
+  for (const w of dp.waves) {
+    const implInWave = w.pcomp_ids.filter((pid) => pcompMap.get(pid)?.state === 'implemented').length;
+    const waveBox = h('details', { class: 'rows delivery-group', open: true },
+      h('summary', { class: 'delivery-group-head' },
+        h('span', {}, h('span', { class: 'delivery-chev' }), `Wave ${w.wave}`),
+        h('span', {}, `${implInWave}/${w.pcomp_ids.length} implemented`)));
+    for (const pid of w.pcomp_ids) {
+      const p = pcompMap.get(pid);
+      if (!p) continue;
+      const present = p.code_paths.length - p.missing_code_paths.length;
+      waveBox.append(h('div', { class: 'row delivery' },
+        h('div', {}, idChip(p.id)),
+        h('div', {}, h('span', { class: `pill small ${p.state}` }, p.state)),
+        h('div', { class: 'what' },
+          p.title,
+          p.note ? h('span', { class: 'delivery-note' }, p.note) : null,
+          p.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), p.blocked_by.map(idChip)) : null),
+        h('div', { class: 'delivery-meta' }, `code ${present}/${p.code_paths.length}`)));
     }
     host.append(waveBox);
   }
   if (dp.functional_chains.length) {
-    const chainBox = h('div', { class: 'rows delivery-group' },
-      h('div', { class: 'delivery-group-head' },
-        h('span', {}, 'Functional chains'),
+    const chainBox = h('details', { class: 'rows delivery-group', open: true },
+      h('summary', { class: 'delivery-group-head' },
+        h('span', {}, h('span', { class: 'delivery-chev' }), 'Functional chains (verification)'),
         h('span', {}, `${dp.fchain_counts.verified}/${dp.functional_chains.length} verified`)));
     for (const fc of dp.functional_chains) {
       const present = fc.test_paths.length - fc.missing_test_paths.length;
@@ -1048,7 +1239,7 @@ function renderDelivery() {
           fc.title,
           fc.note ? h('span', { class: 'delivery-note' }, fc.note) : null,
           fc.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), fc.blocked_by.map(idChip)) : null),
-        h('div', { class: 'delivery-meta' }, `${fc.refinement_stage} · tests ${present}/${fc.test_paths.length}`)));
+        h('div', { class: 'delivery-meta' }, `tests ${present}/${fc.test_paths.length} · spec ${fc.refinement_stage}`)));
     }
     host.append(chainBox);
   }
@@ -1429,6 +1620,12 @@ function openReader(id, { diagrams = false, push = false } = {}) {
 
 /* ---------- wiring ---------- */
 function wire() {
+  document.querySelectorAll('#page-tabs button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setTab(btn.dataset.tab);
+      history.replaceState(null, '', state.tab === 'overview' ? (state.sel ? `#${state.sel}` : location.pathname + location.search) : `#${state.tab}`);
+    });
+  });
   const seg = $('status-filter');
   for (const s of ['all', 'agreed', 'draft', 'modified']) {
     seg.append(h('button', { 'aria-pressed': String(s === 'all'), onclick: () => {
@@ -1447,7 +1644,11 @@ function wire() {
   }
   $('board').addEventListener('click', () => select(null));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.sel && !dlg.open) select(null); });
-  window.addEventListener('hashchange', () => select(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => {
+    const hash = location.hash.slice(1);
+    if (hash === 'guide') setTab('guide');
+    else { setTab('overview'); select(hash); }
+  });
   let resizeTimer;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
@@ -1477,7 +1678,11 @@ renderActors();
 renderXref();
 renderDecisions();
 renderReport();
-select(location.hash.slice(1));
+{
+  const initialHash = location.hash.slice(1);
+  if (initialHash === 'guide') setTab('guide');
+  else { setTab('overview'); select(initialHash); }
+}
 </script>
 </body>
 </html>

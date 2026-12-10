@@ -3,7 +3,7 @@ id: sc_005
 type: system_capability
 title: Track Functional Chain Refinement and Roll Up Test Verification Readiness
 status: agreed
-agreed_hash: 47afe2331de396b11df28be805baa19162b18037ed37af419a58caffd79133bb
+agreed_hash: 39c086e00f0b56bc6b12d36f8af99d5cf48e1e806d9c5c6fabe9252ee69bc81b
 realizes:
   - oc_003
   - oc_001
@@ -42,7 +42,7 @@ Supports two-stage maturation of `functional_chain` vertical slices (drafted ove
 - Verification happens inside development through the repository's native test runner; there is no separate post-hoc verification phase or parallel test-script artifact type.
 - Functional chains act as the executable vertical work slices, eliminating permanent static `TASK` artifacts from the specification graph.
 - A chain is only considered verification-ready once physically refined and linked to existing automated test paths or commands.
-- Optional `.specloom/progress.yaml` tracks coarse `state` (`not_started`, `in_progress`, `implemented`, `verified`) and optional `note` per `pcomp_*` or `fchain_*` without touching agreed spec files or breaking `agreed_hash`.
+- Optional `.specloom/progress.yaml` tracks implementation state (`not_started`, `in_progress`, `implemented`) per `pcomp_*` and automated test verification state (`not_started`, `in_progress`, `verified`) per `fchain_*`, plus an optional `note`, without touching agreed spec files or breaking `agreed_hash`.
 - Readiness rollups label file-presence counts as `"chains with test files"` to distinguish existing files from the `verified` stage, and `check` emits `missing_test_file` advisories only for `verified` chains so pre-implementation `physical_refined` chains do not flood `check` while `status` still reports missing test paths.
 - A `physical_refined` or `verified` chain may keep both a logical (`%% level: logical`) and physical (`%% level: physical`) sequence diagram together; single-sequence chains remain valid for simple flows.
 - Operational capabilities whose `operational_activities` are fully covered by `external_realizations` are flagged `external_only` in readiness rollups and excluded from `uncovered_operational_capability` gaps; structured `open_decisions` appear in `status` (grouped by owner with `--decisions`).

@@ -5,6 +5,7 @@ import { phase_directory_map, type raw_spec_file } from '../domain/types.js';
 
 const skipped_walk_dirs = new Set([
   '.git',
+  '.agents',
   'node_modules',
   'dist',
   'vendor',

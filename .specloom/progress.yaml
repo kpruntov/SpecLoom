@@ -1,27 +1,27 @@
 pcomp_001:
-  state: verified
-  note: "CLI adapter and formatters verified (including status --progress and export formats)"
+  state: implemented
+  note: "CLI adapter and formatters implemented (including status --progress and export formats)"
 pcomp_002:
-  state: verified
-  note: "Stateless stdio MCP server verified (including delivery_progress in specloom_status)"
+  state: implemented
+  note: "Stateless stdio MCP server implemented (including delivery_progress in specloom_status)"
 pcomp_003:
-  state: verified
-  note: "Workspace store, bundled schemas/skills loader, and canonical SHA-256 hasher verified"
+  state: implemented
+  note: "Workspace store, bundled schemas/skills loader, and canonical SHA-256 hasher implemented"
 pcomp_004:
-  state: verified
-  note: "Validation, dual-level BCE sequences, lint, handshake safety, and progress.yaml validation verified"
+  state: implemented
+  note: "Validation, dual-level BCE sequences, lint, handshake safety, and progress.yaml validation implemented"
 pcomp_005:
-  state: verified
-  note: "In-memory trace graph, impact, coverage gaps, stale children, and depends_on waves verified"
+  state: implemented
+  note: "In-memory trace graph, impact, coverage gaps, stale children, and depends_on waves implemented"
 pcomp_006:
-  state: verified
-  note: "Context pack assembly with chain criteria, --slice, and delivery progress verified"
+  state: implemented
+  note: "Context pack assembly with chain criteria, --slice, and delivery progress implemented"
 pcomp_007:
-  state: verified
-  note: "Readiness rollup, delivery progress, Markdown/HTML/JSON export, and interactive delivery view verified"
+  state: implemented
+  note: "Readiness rollup, delivery progress, Markdown/HTML/JSON export, and interactive delivery/guide views implemented"
 pcomp_008:
-  state: verified
-  note: "Brownfield incremental slice onboarding verified"
+  state: implemented
+  note: "Brownfield incremental slice onboarding implemented"
 fchain_001:
   state: verified
 fchain_002:

@@ -23,10 +23,10 @@ Operational Capabilities define **why** the endeavor exists in the real world be
 - **Root Node Policy:** Operational Capabilities are root nodes. No mandatory upstream or downstream traceability links are required.
 
 ## 3. Execution Procedure (Propose -> Refine -> Handshake)
-1. **Inspect Existing State:** Check `.specloom/01_operational_capabilities/` for any existing `oc_*.md` files so IDs and scopes stay disjoint.
-2. **Propose & Clarify:** Draft a focused, non-overlapping set of capabilities (typically 3–7). If the user's intent is ambiguous, ask at most 1–2 targeted questions (avoid bulk questioning).
+1. **Inspect Existing State & Overview:** Check `.specloom/01_operational_capabilities/` for any existing `oc_*.md` files so IDs and scopes stay disjoint, and check `.specloom/overview.md`.
+2. **Propose & Capture Overview:** From the user's brief, fill `.specloom/overview.md` (project `name`, 1-line `tagline`, 2–3 sentence `## What It Is`, and `## Scope & Boundaries`), and draft a focused, non-overlapping set of capabilities (typically 3–7). If the user's intent is ambiguous, ask at most 1–2 targeted questions (avoid bulk questioning).
 3. **Author Drafts:** Write each file as `oc_XXX_<slug>.md` with `status: draft` and `agreed_hash: null`.
-4. **Present Summary & Halt for Handshake:** Output a concise Markdown table (`id`, `title`, `operational_actors`, `outcome`) and **halt for explicit human confirmation (Handshake)** before advancing to Phase 2 (`system_capabilities`).
+4. **Present Summary & Halt for Handshake:** Output `.specloom/overview.md` and a concise Markdown table (`id`, `title`, `operational_actors`, `outcome`) and **halt for explicit human confirmation (Handshake)** before advancing to Phase 2 (`system_capabilities`).
 
 ## 4. Minimal Example
 

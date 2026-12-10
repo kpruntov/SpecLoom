@@ -31,6 +31,7 @@ Functional Chains capture the end-to-end chronological execution across componen
   - `physical_refined` in Phase 5 is **mandatory**; bind `physical_components` and `test_paths` so each chain serves directly as a self-contained implementation and verification slice.
   - A `physical_refined` or `verified` chain can keep **both** a logical sequence (`%% level: logical` as the first line inside `sequenceDiagram`) and a physical sequence (`%% level: physical`) together in `## End-to-End Sequence` so logical intent and module mapping stay traceable side by side. Single-block physical sequences remain valid for simple flows. Never mix `lcomp_*` and `pcomp_*` inside the same `sequenceDiagram` block.
   - **Advisory Alignment:** Cross-component `->>` request labels should match a `logical_function` on the receiving `lcomp_*` or an `interface` on the receiving `pcomp_*`. When both logical and physical blocks exist, logical edges should map inside one module or to a corresponding physical edge, and `exchanges_with` declarations should stay symmetric.
+- **Verification Progress:** Track automated test status in `.specloom/progress.yaml` (`not_started | in_progress | verified`); set back to `in_progress` when underlying modules or chain specs change until tests pass again.
 
 ## 3. Minimal Example
 

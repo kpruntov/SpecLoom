@@ -238,8 +238,16 @@ export interface referencing_chain_context {
   verification_criteria: checklist_item[];
 }
 
+export interface project_overview {
+  name: string;
+  tagline?: string;
+  body: string;
+  file: string;
+}
+
 export interface context_pack {
   target: parsed_artifact;
+  overview?: project_overview;
   upstream: parsed_artifact[];
   related_components: parsed_artifact[];
   referencing_chains: referencing_chain_context[];
@@ -249,7 +257,9 @@ export interface context_pack {
   optional_code_mentions: string[];
 }
 
-export type delivery_state = 'not_started' | 'in_progress' | 'implemented' | 'verified';
+export type pcomp_delivery_state = 'not_started' | 'in_progress' | 'implemented';
+export type fchain_delivery_state = 'not_started' | 'in_progress' | 'verified';
+export type delivery_state = pcomp_delivery_state | fchain_delivery_state;
 
 export interface progress_entry {
   state: delivery_state;
@@ -273,7 +283,7 @@ export interface pcomp_delivery_status {
   id: string;
   title: string;
   wave: number;
-  state: delivery_state;
+  state: pcomp_delivery_state;
   note?: string;
   code_paths: string[];
   missing_code_paths: string[];
@@ -285,7 +295,7 @@ export interface fchain_delivery_status {
   id: string;
   title: string;
   refinement_stage: refinement_stage_type;
-  state: delivery_state;
+  state: fchain_delivery_state;
   note?: string;
   test_paths: string[];
   missing_test_paths: string[];
@@ -298,8 +308,8 @@ export interface delivery_progress_summary {
   waves: dependency_wave[];
   physical_components: pcomp_delivery_status[];
   functional_chains: fchain_delivery_status[];
-  pcomp_counts: Record<delivery_state, number>;
-  fchain_counts: Record<delivery_state, number>;
+  pcomp_counts: Record<pcomp_delivery_state, number>;
+  fchain_counts: Record<fchain_delivery_state, number>;
 }
 
 export interface chain_readiness {
@@ -398,6 +408,7 @@ export interface viz_graph_issue {
 
 export interface viz_graph_payload {
   project: string;
+  overview?: project_overview;
   generatedAt: string;
   phases: viz_graph_phase[];
   nodes: viz_graph_node[];
