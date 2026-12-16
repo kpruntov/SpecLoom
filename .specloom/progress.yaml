@@ -18,7 +18,7 @@ pcomp_006:
   note: "Context pack assembly with chain criteria, --slice, and delivery progress implemented"
 pcomp_007:
   state: implemented
-  note: "Readiness rollup, delivery progress, Markdown/HTML/JSON export, and interactive delivery/guide views implemented"
+  note: "Readiness rollup, delivery progress, Markdown/HTML/JSON export, and interactive delivery/architecture/guide views implemented"
 pcomp_008:
   state: implemented
   note: "Brownfield incremental slice onboarding implemented"

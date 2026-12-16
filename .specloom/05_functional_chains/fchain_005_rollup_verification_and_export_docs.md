@@ -3,7 +3,7 @@ id: fchain_005
 type: functional_chain
 title: Roll Up Chain Verification and Export Stakeholder Documentation
 status: agreed
-agreed_hash: 0ef88ba1bbbc19216250e3385264b0c3d5b6ac5b3259fd36279bacffbebe931e
+agreed_hash: 0b4f33fa036f9044eed4d6a5367cc95083b3f6d7de14e2cb26b4e99c69ae4441
 refinement_stage: physical_refined
 realizes:
   - sc_005
@@ -61,6 +61,6 @@ sequenceDiagram
 ## Verification Criteria
 - [ ] `compute_readiness_rollup` and `compute_delivery_progress` compute `depends_on` waves, file presence, and `.specloom/progress.yaml` state/notes without altering `agreed_hash`.
 - [ ] `export_stakeholder_report` defaults to deterministic Markdown (`format: md`) preserving Mermaid diagrams and operational `## Mission Acceptance Checks`.
-- [ ] Passing `format: html`, `json`, or `all` builds the overview graph from live controllers (including delivery `state` and `note`) and writes offline HTML and graph JSON.
+- [ ] Passing `format: html`, `json`, or `all` builds the overview graph from live controllers (including delivery `state` and `note`) and writes graph JSON plus an offline HTML overview with the interactive C4 Architecture view.
 - [ ] Status rollups label readiness as `"chains with test files"`, and `check` emits `missing_test_file` only for `verified` chains.
 - [ ] External-only OCs (`external_realizations`) suppress `uncovered_operational_capability` and appear as `external_only`, while `collect_open_decisions` groups `open_decisions` by owner.

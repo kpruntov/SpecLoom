@@ -638,6 +638,12 @@ fchain_001:
     const html = readFileSync(exported.html_path!, 'utf8');
     expect(html).toContain('id="project-overview"');
     expect(html).toContain('id="delivery"');
+    expect(html).toContain('data-tab="architecture"');
+    expect(html).toContain('id="tab-architecture"');
+    expect(html).toContain('id="arch-panel"');
+    expect(html).toContain('id="arch-tooltip"');
+    expect(html).toContain('build_c4_mermaid');
+    expect(html).toContain('resolve_mermaid_target');
     expect(html).toContain('id="tab-guide"');
     expect(html).toContain('The Golden Path');
     expect(html).not.toContain('id="tab-faq"');
@@ -651,6 +657,10 @@ fchain_001:
     expect(html).toContain('"deliveryProgress"');
     expect(html).toContain('Resuming progress checks');
     expect(html).toContain('MBSE/Arcadia specification');
+
+    const inline_scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    expect(inline_scripts.length).toBeGreaterThan(0);
+    expect(() => new Function(inline_scripts[inline_scripts.length - 1][1])).not.toThrow();
 
     const exported_md = export_stakeholder_report(temp_ws, {
       format: 'md',

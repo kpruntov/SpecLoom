@@ -122,14 +122,12 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 
 ---
 
-## What's New in v6.2.0
+## What's New in v6.3.0
 
-* **Optional `.specloom/progress.yaml`:** Track module implementation (`not_started`, `in_progress`, `implemented`) per `pcomp_*` and automated test verification (`not_started`, `in_progress`, `verified`) per `fchain_*`, plus optional 1-line handoff `note` entries without altering `.specloom/01..05/` specs or `agreed_hash`.
-* **Topological `depends_on` Waves & Status:** `specloom status --progress` (along with `delivery_progress` in `specloom_status` and a compact summary in default `specloom status`) computes ordered implementation waves from `pcomp.depends_on`, checks on-disk `code_paths`/`test_paths` presence, and highlights `blocked_by` dependencies.
-* **Validation & Context Surfacing:** `specloom check` validates `.specloom/progress.yaml` against `schemas/progress.schema.json` (`invalid_progress_file`, `broken_progress_reference`, non-blocking `progress_missing_files`), and `specloom context` appends a `## Delivery Progress` section.
-* **Interactive HTML Delivery & Golden-Path Guide:** `specloom export --format html` separates **Implementation** (`pcomp_*`) and **Verification** (`fchain_*`) cards, uses distinct colors for `implemented` vs. `in_progress`, renders immutable acceptance/verification criteria cleanly, makes `#delivery` wave and chain groups collapsible, and adds a **How it works** golden-path guide tab.
-* **Native IDE Agent Discovery & Project Overview:** `specloom init` and `specloom upgrade` now scaffold bundled skills into standard `.agents/skills/specloom_*/SKILL.md` directories (refreshing legacy `skills/` if already present) plus a bounded workflow section in root `AGENTS.md` for Cursor, VS Code/Copilot, Codex, Gemini CLI, and Antigravity. Optional `.specloom/overview.md` captures a concise project name, tagline, and scope shown across HTML/Markdown exports and agent `context` packs.
-* **Non-Breaking Upgrade from v6.1.0:** Zero breaking changes to `.specloom/` specs or existing CLI/MCP contracts; run `specloom upgrade` in a workspace to add `schemas/progress.schema.json`, `.agents/skills/specloom_*`, and `AGENTS.md`.
+* **Interactive C4 Architecture Tab:** `specloom export --format html` now includes a dedicated **Architecture** tab (`Overview | Architecture | How it works`, deep-linkable via `#architecture`) rendering offline Mermaid C4 component diagrams at both `Physical (PCOMP)` and `Logical (LCOMP)` levels.
+* **Hover Executive Tooltips & Sticky Deep-Dive Panel:** Hovering any component box or external actor displays an executive summary tooltip; clicking highlights direct neighbors/edges and populates a sticky engineering deep-dive side panel with runtime stack, interfaces/ports, logical functions (inherited from realized `lcomp_*` at `PCOMP`), code paths, clickable dependency jumps, `Read full spec`, and `Show in Traceability`.
+* **Mouse Pan/Zoom & Generic Workspace Support:** Smooth 2D click-and-drag canvas panning, cursor-anchored mouse-wheel zoom, `Center / Fit`, `100%`, `Left → Right` / `Top → Bottom`, `BCE Role` / `Build Wave` grouping, `Mermaid source`, and `Download SVG`. Works generically across single, multi-node, or unhosted workspaces with sequence-derived actor-to-interface links.
+* **Non-Breaking Upgrade from v6.2.0:** Zero breaking changes to `.specloom/` specs, schemas, or CLI/MCP commands; simply run `specloom export --format html` to generate the new Architecture view.
 
 *(See [CHANGELOG.md](CHANGELOG.md) for previous releases, v5 → v6 changes, and migration guides. Backwards-compatible `loom` and `loom-server` binary aliases remain available.)*
 

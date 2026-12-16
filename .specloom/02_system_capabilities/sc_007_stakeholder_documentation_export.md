@@ -3,7 +3,7 @@ id: sc_007
 type: system_capability
 title: Export Consolidated Stakeholder Documentation and Acceptance Reports
 status: agreed
-agreed_hash: 1fdf4eb10abf2c9f4cc18d71eecdbf7e683297750bedefb0b638be4d59994080
+agreed_hash: c4c9b8af91778aa113734128ca9171214d562387c8c67c7cf7a552d2da7ad1ba
 realizes:
   - oc_001
   - oc_003
@@ -41,6 +41,7 @@ Compiles specification files into Markdown reports, resolved graph JSON, and off
 - Interactive HTML overviews copy bundled MIT-licensed `marked` and `mermaid` assets beside the HTML file so everything works completely offline.
 - Resolved graph JSON exports omit raw Markdown bodies while interactive HTML overviews embed them safely for client-side reading.
 - When `.specloom/progress.yaml` exists, HTML and JSON exports surface delivery `state` and `note` on `pcomp_*` and `fchain_*` nodes.
+- Interactive HTML overviews include an Architecture C4 component view (at PCOMP and LCOMP levels) with pan/zoom navigation, hover executive summaries, and a sticky engineering deep-dive side panel.
 
 ## System Acceptance Criteria
 - [ ] Default export (`--format md`) compiles a deterministic Markdown summary across all five Arcadia phases with preserved Mermaid diagrams.
@@ -48,3 +49,4 @@ Compiles specification files into Markdown reports, resolved graph JSON, and off
 - [ ] Passing `--format json` or `--format all` emits resolved graph JSON derived from live SpecLoom validation and graph controllers.
 - [ ] When `.specloom/progress.yaml` exists, HTML and JSON exports surface delivery `state` and `note` on `pcomp_*` and `fchain_*` nodes.
 - [ ] Mission acceptance sections group each operational capability's `## Mission Acceptance Checks` alongside rolled-up functional chain test-file coverage.
+- [ ] The HTML overview provides an interactive Architecture tab rendering Mermaid C4 component diagrams (PCOMP and LCOMP) with hover summaries, clickable engineering deep-dive side panel, and mouse pan/zoom.

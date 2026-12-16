@@ -406,6 +406,225 @@
   figure.diagram .mmd-err { padding: 8px 12px; font-size: 12.5px; color: var(--rust); border-top: 1px solid var(--gray-100); }
   dialog#reader.wide { width: 100vw; height: 100vh; border-radius: 0; border: 0; }
   dialog#reader.wide .reader-head { border-radius: 0; }
+
+  /* ---------- architecture (C4) ---------- */
+  .arch-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .arch-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1060px) {
+    .arch-layout { grid-template-columns: 1fr; }
+  }
+  .arch-stage {
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--white);
+    padding: 18px 20px;
+    min-width: 0;
+  }
+  .arch-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .arch-hint {
+    margin: 0 0 10px;
+    padding: 7px 12px;
+    border: 1px solid var(--gray-300);
+    border-radius: 10px;
+    background: var(--ivory);
+    font-size: 12.5px;
+    color: var(--gray-700);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .arch-viewport {
+    height: clamp(480px, 66vh, 760px);
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--gray-300);
+    border-radius: 10px;
+    background-color: var(--ivory);
+    background-image: radial-gradient(var(--gray-300) 1px, transparent 1px);
+    background-size: 20px 20px;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .arch-viewport.dragging { cursor: grabbing; }
+  .arch-pan-layer {
+    transform-origin: 0 0;
+    will-change: transform;
+    display: inline-block;
+  }
+  .arch-viewport svg { display: block; user-select: none; }
+  .arch-viewport svg g.node[data-c4-id] {
+    cursor: pointer;
+    transition: opacity 140ms ease;
+  }
+  .arch-viewport svg g.node[data-c4-id]:hover rect,
+  .arch-viewport svg g.node[data-c4-id]:hover polygon,
+  .arch-viewport svg g.node[data-c4-id]:hover path {
+    stroke: var(--clay) !important;
+    stroke-width: 2.6px !important;
+  }
+  .arch-viewport svg g.node.c4-selected {
+    filter: drop-shadow(0 0 7px rgba(217, 119, 87, 0.55));
+  }
+  .arch-viewport svg g.node.c4-selected rect,
+  .arch-viewport svg g.node.c4-selected polygon,
+  .arch-viewport svg g.node.c4-selected path {
+    stroke: var(--clay) !important;
+    stroke-width: 3px !important;
+  }
+  .arch-viewport svg g.node.c4-neighbor rect,
+  .arch-viewport svg g.node.c4-neighbor polygon,
+  .arch-viewport svg g.node.c4-neighbor path {
+    stroke: var(--slate) !important;
+    stroke-width: 2.4px !important;
+  }
+  .arch-viewport svg g.node.c4-dim { opacity: 0.28; }
+  .arch-viewport svg path.c4-edge-hot {
+    stroke: var(--clay) !important;
+    stroke-width: 2.6px !important;
+    opacity: 1 !important;
+  }
+  .arch-viewport svg path.c4-edge-dim { opacity: 0.16 !important; }
+  .arch-src {
+    margin: 12px 0 0;
+    padding: 14px;
+    background: var(--gray-100);
+    border: var(--border);
+    border-radius: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    white-space: pre-wrap;
+    max-height: 360px;
+    overflow: auto;
+  }
+  .arch-panel {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--white);
+    padding: 18px 18px 20px;
+  }
+  @media (max-width: 1060px) {
+    .arch-panel { position: static; max-height: none; }
+  }
+  .arch-tooltip {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    width: 330px;
+    max-width: calc(100vw - 24px);
+    background: var(--white);
+    border: 1.5px solid var(--slate);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 14px 36px rgba(20, 20, 19, 0.14), 0 2px 8px rgba(20, 20, 19, 0.06);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .arch-tooltip[hidden] { display: none; }
+  .arch-tooltip .tt-top { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 5px; }
+  .arch-tooltip .tt-title { font-family: var(--serif); font-size: 15.5px; font-weight: 500; line-height: 1.25; margin: 0 0 6px; }
+  .arch-tooltip .tt-summary { margin: 0 0 8px; color: var(--gray-700); }
+  .arch-tooltip .tt-stats { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .arch-tooltip .tt-cta { font-family: var(--mono); font-size: 10.5px; color: var(--clay); }
+
+  .pill.interface { border-color: var(--clay); color: #8A3F25; background: rgba(217, 119, 87, 0.12); }
+  .pill.controller { border-color: var(--slate); color: var(--slate); background: rgba(20, 20, 19, 0.07); }
+  .pill.storage { border-color: var(--olive); color: #4A5B36; background: rgba(120, 140, 93, 0.14); }
+  .pill.deployment { border-style: dashed; border-color: var(--gray-500); color: var(--gray-700); background: var(--ivory); }
+  .pill.actor { border-style: dashed; border-color: var(--gray-500); color: var(--gray-700); background: var(--ivory); }
+
+  .arch-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--gray-100);
+    border: 1px solid var(--gray-300);
+    color: var(--gray-700);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    text-align: left;
+  }
+  button.arch-chip { cursor: pointer; }
+  button.arch-chip:hover { border-color: var(--clay); color: var(--clay); background: rgba(217, 119, 87, 0.08); }
+  .arch-deploy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px;
+    border: 1.5px dashed var(--gray-500);
+    border-radius: 999px;
+    background: var(--white);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .arch-deploy-btn:hover, .arch-deploy-btn.active {
+    border-color: var(--clay);
+    color: var(--clay);
+    background: rgba(217, 119, 87, 0.08);
+  }
+  .btn-subtle {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 9px;
+    border: 1px solid var(--gray-300);
+    border-radius: 999px;
+    background: var(--ivory);
+    color: var(--gray-700);
+    cursor: pointer;
+  }
+  .btn-subtle:hover { border-color: var(--clay); color: var(--clay); }
+  .arch-head-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .arch-pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .arch-title { font-family: var(--serif); font-size: 20px; font-weight: 500; line-height: 1.25; margin: 4px 0 8px; }
+  .arch-summary { margin: 0 0 10px; font-size: 13.5px; color: var(--gray-700); line-height: 1.55; }
+  .arch-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 2px; }
+  .arch-section { border-top: 1px solid var(--gray-100); padding-top: 11px; margin-top: 11px; }
+  .arch-label { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--gray-500); margin: 0 0 7px; }
+  .arch-list { margin: 0; padding-left: 16px; font-family: var(--mono); font-size: 11.5px; color: var(--gray-700); }
+  .arch-list li + li { margin-top: 3px; }
+  .arch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .arch-note { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--ivory); border: 1px solid var(--oat); font-size: 12px; color: var(--gray-700); }
+  .arch-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0 12px; }
+  .arch-stat { border: 1px solid var(--gray-300); border-radius: 10px; background: var(--ivory); padding: 8px 10px; }
+  .arch-stat .num { font-family: var(--serif); font-size: 20px; font-weight: 500; line-height: 1.1; }
+  .arch-stat .lbl { font-family: var(--mono); font-size: 10px; color: var(--gray-500); text-transform: uppercase; }
+  .arch-quick-item {
+    width: 100%;
+    text-align: left;
+    padding: 7px 10px;
+    border: 1px solid var(--gray-300);
+    border-radius: 9px;
+    background: var(--ivory);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .arch-quick-item:hover { border-color: var(--clay); background: rgba(217, 119, 87, 0.06); }
+  .arch-quick-item + .arch-quick-item { margin-top: 6px; }
+  .arch-empty { padding: 28px 20px; text-align: center; color: var(--gray-500); font-size: 13.5px; }
 </style>
 </head>
 <body>
@@ -419,6 +638,7 @@
     <p class="lead" id="lead"></p>
     <div class="page-tabs" id="page-tabs" role="tablist" aria-label="Page views">
       <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-tab="architecture" aria-selected="false">Architecture</button>
       <button role="tab" data-tab="guide" aria-selected="false">How it works</button>
     </div>
     <nav id="overview-nav">
@@ -525,6 +745,23 @@
   </section>
   </div>
 
+  <div id="tab-architecture" hidden>
+    <section id="architecture">
+      <div class="header-top" style="margin-bottom:4px">
+        <div>
+          <h2>Architecture</h2>
+          <p class="section-lead">C4 component diagram resolved from <code>03_logical_architecture</code> and <code>04_physical_architecture</code>. Drag canvas to pan, scroll to zoom, hover boxes for executive summaries, and click for engineering deep-dive.</p>
+        </div>
+        <div class="arch-controls" id="arch-header-controls"></div>
+      </div>
+      <hr class="rule">
+      <div class="arch-layout" id="arch-layout">
+        <div class="arch-stage" id="arch-stage"></div>
+        <div class="arch-panel" id="arch-panel" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
   <div id="tab-guide" hidden>
     <section>
       <h2>The Golden Path</h2>
@@ -609,6 +846,8 @@
     <article id="r-article" class="md"></article>
   </div>
 </dialog>
+
+<div class="arch-tooltip" id="arch-tooltip" hidden role="tooltip"></div>
 
 <script type="application/json" id="graph-data">__GRAPH_JSON__</script>
 <script>
@@ -991,16 +1230,21 @@ function applyState() {
 }
 
 function setTab(tab) {
-  state.tab = tab === 'guide' ? 'guide' : 'overview';
+  state.tab = tab === 'guide' ? 'guide' : tab === 'architecture' ? 'architecture' : 'overview';
   $('tab-overview').hidden = state.tab !== 'overview';
+  $('tab-architecture').hidden = state.tab !== 'architecture';
   $('tab-guide').hidden = state.tab !== 'guide';
   $('overview-nav').hidden = state.tab !== 'overview';
   document.querySelectorAll('#page-tabs button').forEach((b) => {
     b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
   });
+  if (state.tab !== 'architecture') hide_arch_tooltip();
   if (state.tab === 'overview' && state.view === 'graph') {
     renderBoard();
     applyState();
+  }
+  if (state.tab === 'architecture') {
+    render_architecture_tab();
   }
 }
 
@@ -1460,9 +1704,10 @@ function ensureMermaid() {
         secondaryColor: '#E3DACC', tertiaryColor: '#FAF9F5', noteBkgColor: '#FFFFFF', noteBorderColor: '#D1CFC5',
         actorBkg: '#F0EEE6', actorBorder: '#87867F', actorTextColor: '#141413', signalColor: '#3D3D3A', signalTextColor: '#141413',
         activationBkgColor: '#E3DACC', labelBoxBkgColor: '#F0EEE6', labelBoxBorderColor: '#87867F',
+        clusterBkg: '#F0EEE6', clusterBorder: '#D1CFC5',
       },
       sequence: { useMaxWidth: false, mirrorActors: false },
-      flowchart: { useMaxWidth: false, htmlLabels: true },
+      flowchart: { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
     });
   }).catch((err) => { mermaidReady = null; throw err; });
   return mermaidReady;
@@ -1643,10 +1888,19 @@ function wire() {
     $(id).addEventListener('change', (e) => { state[key] = e.target.checked; savePrefs(); applyState(); });
   }
   $('board').addEventListener('click', () => select(null));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.sel && !dlg.open) select(null); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || dlg.open) return;
+    if (state.tab === 'architecture' && arch_state.selected) {
+      hide_arch_tooltip();
+      select_arch_target(null);
+      return;
+    }
+    if (state.sel) select(null);
+  });
   window.addEventListener('hashchange', () => {
     const hash = location.hash.slice(1);
     if (hash === 'guide') setTab('guide');
+    else if (hash === 'architecture') setTab('architecture');
     else { setTab('overview'); select(hash); }
   });
   let resizeTimer;
@@ -1667,6 +1921,876 @@ function wire() {
   dlg.addEventListener('close', () => { reader.stack = []; reader.token += 1; });
 }
 
+/* ---------- architecture (C4 Option 1) ---------- */
+const arch_state = {
+  level: G.nodes.some((n) => n.phase === 'pcomp') ? 'pcomp' : 'lcomp',
+  dir: 'LR',
+  group: 'role',
+  selected: null,
+  show_source: false,
+  scale: 1,
+  pan_x: 0,
+  pan_y: 0,
+  auto_fitted: false,
+  rendered_key: '',
+};
+
+const arch_pan = {
+  active: false,
+  moved: false,
+  start_x: 0,
+  start_y: 0,
+  start_pan_x: 0,
+  start_pan_y: 0,
+  suppress_click_until: 0,
+};
+
+const facet_map = (n) => Object.fromEntries((n?.facets || []).map((f) => [f.label, f.items]));
+const role_of = (n) => {
+  const f = facet_map(n);
+  return (f['Role'] && f['Role'][0]) || 'controller';
+};
+const pcomp_type_of = (n) => {
+  const f = facet_map(n);
+  return (f['Type'] && f['Type'][0]) || 'behavioral';
+};
+const esc_mmd_text = (s) => String(s || '').replace(/"/g, "'").replace(/[<>]/g, '');
+
+const all_system_actors = [...new Set(
+  G.nodes.filter((n) => n.phase === 'sc').flatMap((n) => n.actors || []),
+)].sort();
+
+const raw_actor_by_key = new Map();
+const key_by_raw_actor = new Map();
+for (const raw_actor of all_system_actors) {
+  let safe = String(raw_actor).replace(/[^a-zA-Z0-9_]/g, '_') || 'actor';
+  while (raw_actor_by_key.has(safe)) safe = `${safe}_`;
+  raw_actor_by_key.set(safe, raw_actor);
+  key_by_raw_actor.set(raw_actor, safe);
+}
+
+function get_arch_data(level) {
+  const all = G.nodes.filter((n) => n.phase === level);
+  const deploy_nodes = level === 'pcomp'
+    ? all.filter((n) => pcomp_type_of(n) === 'node' || role_of(n) === 'deployment')
+    : [];
+  const deploy_ids = new Set(deploy_nodes.map((n) => n.id));
+  const components = all.filter((n) => !deploy_ids.has(n.id));
+  const edge_kind = level === 'lcomp' ? 'exchanges' : 'depends_on';
+  const links = G.edges.filter((e) =>
+    e.kind === edge_kind
+    && byId.get(e.from)?.phase === level
+    && byId.get(e.to)?.phase === level
+    && !deploy_ids.has(e.from)
+    && !deploy_ids.has(e.to),
+  );
+  const host_links = level === 'pcomp' ? G.edges.filter((e) => e.kind === 'hosts') : [];
+  const wave_by_id = new Map();
+  for (const w of G.deliveryProgress?.waves || []) {
+    for (const pid of w.pcomp_ids || []) wave_by_id.set(pid, w.wave);
+  }
+  return { components, deploy_nodes, deploy_ids, links, host_links, edge_kind, wave_by_id };
+}
+
+function derive_actor_interface_edges(level, iface_nodes) {
+  const iface_ids = new Set(iface_nodes.map((n) => n.id));
+  const edges_set = new Set();
+  const edges_by_actor = new Map(all_system_actors.map((a) => [a, new Set()]));
+  const lcomp_by_pcomp = new Map();
+  for (const e of G.edges) {
+    if (e.kind === 'realizes' && byId.get(e.from)?.phase === 'pcomp' && byId.get(e.to)?.phase === 'lcomp') {
+      lcomp_by_pcomp.set(e.from, [...(lcomp_by_pcomp.get(e.from) || []), e.to]);
+    }
+  }
+
+  for (const fc of G.nodes.filter((n) => n.phase === 'fchain')) {
+    const seq_re = /^\s*([a-zA-Z0-9_-]+)\s*-[->]+>?\s*([a-zA-Z0-9_-]+)\s*:/gm;
+    for (const m of (fc.body || '').matchAll(seq_re)) {
+      const actor = raw_actor_by_key.has(m[1]) ? raw_actor_by_key.get(m[1]) : (key_by_raw_actor.has(m[1]) ? m[1] : null);
+      if (!actor) continue;
+      const target_match = m[2].match(/(?:pcomp|lcomp)_\d{3}/);
+      if (!target_match) continue;
+      const raw_target = target_match[0];
+      if (level === 'pcomp' && iface_ids.has(raw_target)) {
+        edges_by_actor.get(actor).add(raw_target);
+      } else if (level === 'lcomp') {
+        if (iface_ids.has(raw_target)) {
+          edges_by_actor.get(actor).add(raw_target);
+        } else {
+          for (const lid of lcomp_by_pcomp.get(raw_target) || []) {
+            if (iface_ids.has(lid)) edges_by_actor.get(actor).add(lid);
+          }
+        }
+      }
+    }
+  }
+
+  for (const actor of all_system_actors) {
+    const direct = edges_by_actor.get(actor);
+    if (!direct.size) {
+      for (const iface of iface_nodes) {
+        const sc_match = (iface.upstream || []).some((uid) => {
+          const u = byId.get(uid);
+          return u && u.phase === 'sc' && (u.actors || []).includes(actor);
+        });
+        if (sc_match) direct.add(iface.id);
+      }
+      if (!direct.size) {
+        for (const iface of iface_nodes) direct.add(iface.id);
+      }
+    }
+    for (const target of [...direct].sort()) {
+      edges_set.add(`${actor}|${target}`);
+    }
+  }
+
+  return [...edges_set].map((pair) => {
+    const [actor, target] = pair.split('|');
+    return { actor, target };
+  });
+}
+
+function build_c4_mermaid(level) {
+  const { components, deploy_nodes, links, host_links, wave_by_id } = get_arch_data(level);
+  const lines = [`flowchart ${arch_state.dir}`];
+  lines.push('  classDef iface fill:#FFF7F4,stroke:#D97757,stroke-width:1.8px,color:#141413;');
+  lines.push('  classDef ctrl fill:#FFFFFF,stroke:#141413,stroke-width:1.6px,color:#141413;');
+  lines.push('  classDef store fill:#F3F6EF,stroke:#788C5D,stroke-width:1.8px,color:#141413;');
+  lines.push('  classDef actor fill:#FAF9F5,stroke:#87867F,stroke-dasharray:4 3,color:#3D3D3A;');
+
+  const node_label = (n) => {
+    const f = facet_map(n);
+    const subtitle = level === 'lcomp'
+      ? (f['Interfaces'] || []).slice(0, 2).join(', ')
+      : (f['Code paths'] || []).map((p) => p.split('/').pop()).slice(0, 2).join(', ');
+    return `"<b>${n.id}</b> · ${esc_mmd_text(n.title)}${subtitle ? `<br/><small>${esc_mmd_text(subtitle)}</small>` : ''}"`;
+  };
+
+  const emit_node_line = (n, indent) => {
+    const cls = role_of(n) === 'interface' ? 'iface' : role_of(n) === 'storage' ? 'store' : 'ctrl';
+    lines.push(`${indent}${n.id}[${node_label(n)}]:::${cls}`);
+  };
+
+  const emit_groups = (groups, indent) => {
+    for (const [g_id, g_label, list] of groups) {
+      if (!list.length) continue;
+      lines.push(`${indent}subgraph ${g_id}["${esc_mmd_text(g_label)}"]`);
+      for (const n of list) emit_node_line(n, `${indent}  `);
+      lines.push(`${indent}end`);
+    }
+  };
+
+  if (all_system_actors.length) {
+    lines.push('  subgraph ACTORS["External Actors"]');
+    for (const act of all_system_actors) {
+      const akey = key_by_raw_actor.get(act);
+      lines.push(`    actor_${akey}(["${esc_mmd_text(act)}"]):::actor`);
+    }
+    lines.push('  end');
+  }
+
+  if (level === 'pcomp' && deploy_nodes.length > 1 && arch_state.group === 'role') {
+    const hosted_ids = new Set();
+    for (const dn of deploy_nodes) {
+      const kids = components.filter((c) => host_links.some((e) => e.from === dn.id && e.to === c.id));
+      for (const c of kids) hosted_ids.add(c.id);
+      if (!kids.length) continue;
+      lines.push(`  subgraph ${dn.id}["${dn.id} · ${esc_mmd_text(dn.title)}"]`);
+      for (const c of kids) emit_node_line(c, '    ');
+      lines.push('  end');
+    }
+    const unhosted = components.filter((c) => !hosted_ids.has(c.id));
+    if (unhosted.length) {
+      lines.push('  subgraph UNHOSTED["Unassigned Components"]');
+      for (const c of unhosted) emit_node_line(c, '    ');
+      lines.push('  end');
+    }
+  } else {
+    const use_single_dn = level === 'pcomp' && deploy_nodes.length === 1;
+    const boundary_id = use_single_dn ? deploy_nodes[0].id : 'SYS_BOUNDARY';
+    const boundary_label = use_single_dn
+      ? `${deploy_nodes[0].id} · ${esc_mmd_text(deploy_nodes[0].title)}`
+      : level === 'pcomp'
+        ? (arch_state.group === 'wave' ? 'Physical Architecture (Build Waves)' : 'Physical System Boundary')
+        : 'Logical System Boundary';
+    lines.push(`  subgraph ${boundary_id}["${boundary_label}"]`);
+
+    if (level === 'pcomp' && arch_state.group === 'wave') {
+      const waves = [...new Set(components.map((n) => wave_by_id.get(n.id) ?? 0))].sort((a, b) => a - b);
+      emit_groups(waves.map((w) => [`WAVE_${w}`, `Wave ${w}`, components.filter((n) => (wave_by_id.get(n.id) ?? 0) === w)]), '    ');
+    } else {
+      emit_groups([
+        ['TIER_IFACE', 'Interfaces', components.filter((n) => role_of(n) === 'interface')],
+        ['TIER_CTRL', 'Controllers', components.filter((n) => role_of(n) === 'controller')],
+        ['TIER_STORE', 'Storage', components.filter((n) => role_of(n) === 'storage')],
+      ], '    ');
+    }
+    lines.push('  end');
+  }
+
+  const iface_nodes = components.filter((n) => role_of(n) === 'interface');
+  for (const edge of derive_actor_interface_edges(level, iface_nodes)) {
+    lines.push(`  actor_${key_by_raw_actor.get(edge.actor)} -.-> ${edge.target}`);
+  }
+
+  if (level === 'lcomp') {
+    const seen = new Set();
+    for (const e of links) {
+      const pair = [e.from, e.to].sort().join('|');
+      const mutual = links.some((x) => x.from === e.to && x.to === e.from);
+      if (mutual) {
+        if (seen.has(pair)) continue;
+        seen.add(pair);
+        lines.push(`  ${e.from} <--> ${e.to}`);
+      } else {
+        lines.push(`  ${e.from} --> ${e.to}`);
+      }
+    }
+  } else {
+    for (const e of links) lines.push(`  ${e.from} --> ${e.to}`);
+  }
+
+  return lines.join('\n');
+}
+
+function hide_arch_tooltip() {
+  const tt = el_by_id('arch-tooltip');
+  if (tt) tt.hidden = true;
+}
+
+function position_arch_tooltip(ev) {
+  const tt = el_by_id('arch-tooltip');
+  if (!tt || tt.hidden) return;
+  const pad = 14;
+  const rect = tt.getBoundingClientRect();
+  let x = ev.clientX + 16;
+  let y = ev.clientY + 16;
+  if (x + rect.width + pad > window.innerWidth) x = Math.max(pad, ev.clientX - rect.width - 14);
+  if (y + rect.height + pad > window.innerHeight) y = Math.max(pad, window.innerHeight - rect.height - pad);
+  tt.style.left = `${x}px`;
+  tt.style.top = `${y}px`;
+}
+
+function show_arch_tooltip(target, ev, arch_data) {
+  const tt = el_by_id('arch-tooltip');
+  if (!tt) return;
+  tt.replaceChildren();
+
+  if (target.kind === 'node') {
+    const n = byId.get(target.id);
+    if (!n) return;
+    const f = facet_map(n);
+    const role = pcomp_type_of(n) === 'node' ? 'deployment' : role_of(n);
+    const wave = arch_data.wave_by_id.get(n.id);
+    const realized = G.edges.filter((e) => e.kind === 'realizes' && e.from === n.id).map((e) => e.to);
+    const realized_by = G.edges.filter((e) => e.kind === 'realizes' && e.to === n.id && byId.get(e.from)?.phase === 'pcomp').map((e) => e.from);
+
+    tt.append(
+      h('div', { class: 'tt-top' },
+        h('span', { class: 'mono', style: 'font-size:11px;color:var(--gray-500)' }, n.id),
+        h('span', { class: `pill small ${role}` }, role),
+        wave !== undefined ? h('span', { class: 'pill small' }, `Wave ${wave}`) : null,
+        n.deliveryState ? h('span', { class: `pill small ${n.deliveryState}` }, n.deliveryState.replace('_', ' ')) : null),
+      h('div', { class: 'tt-title' }, n.title),
+      h('p', { class: 'tt-summary' }, n.summary || 'No executive summary recorded.'),
+      h('div', { class: 'tt-stats' },
+        (f['Runtime stack'] || []).length ? h('span', { class: 'arch-chip' }, f['Runtime stack'].join(' + ')) : null,
+        (f['Interfaces'] || []).length ? h('span', { class: 'arch-chip' }, `${f['Interfaces'].length} interfaces`) : null,
+        (f['Functions'] || []).length ? h('span', { class: 'arch-chip' }, `${f['Functions'].length} functions`) : null,
+        (f['Code paths'] || []).length ? h('span', { class: 'arch-chip' }, `${f['Code paths'].length} files`) : null,
+        realized.length ? h('span', { class: 'arch-chip' }, `realizes ${realized.join(', ')}`) : null,
+        realized_by.length ? h('span', { class: 'arch-chip' }, `${realized_by.length} PCOMP${realized_by.length > 1 ? 's' : ''}`) : null),
+      h('div', { class: 'tt-cta' }, 'Click box for engineering deep-dive →'),
+    );
+  } else if (target.kind === 'actor') {
+    const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.actors || []).includes(target.id));
+    tt.append(
+      h('div', { class: 'tt-top' },
+        h('span', { class: 'pill small actor' }, 'External Actor'),
+        h('span', { class: 'mono', style: 'font-size:11px' }, target.id)),
+      h('div', { class: 'tt-title' }, target.id),
+      h('p', { class: 'tt-summary' },
+        caps.length
+          ? `Participates in ${caps.length} system capabilit${caps.length === 1 ? 'y' : 'ies'}: ${caps.map((c) => `${c.id} (${c.title})`).join('; ')}.`
+          : 'External actor interacting with system interfaces.'),
+      h('div', { class: 'tt-cta' }, 'Click actor to inspect capabilities & interfaces →'),
+    );
+  }
+
+  tt.hidden = false;
+  position_arch_tooltip(ev);
+}
+
+function resolve_mermaid_target(g_el) {
+  const candidates = [g_el.getAttribute('data-id') || '', g_el.id || ''].filter(Boolean);
+  for (const raw_id of candidates) {
+    const comp_match = raw_id.match(/(?:^|-)((?:pcomp|lcomp)_\d{3})(?:-\d+)?$/);
+    if (comp_match && byId.has(comp_match[1])) {
+      return { kind: 'node', id: comp_match[1] };
+    }
+    const actor_match = raw_id.match(/(?:^|-)actor_([a-zA-Z0-9_]+?)(?:-\d+)?$/);
+    if (actor_match && raw_actor_by_key.has(actor_match[1])) {
+      return { kind: 'actor', id: raw_actor_by_key.get(actor_match[1]) };
+    }
+  }
+  return null;
+}
+
+function parse_edge_endpoints(edge_el) {
+  const token = [
+    edge_el.id || '',
+    edge_el.getAttribute('data-id') || '',
+    edge_el.getAttribute('class') || '',
+  ].join(' ');
+  const ids = new Set();
+  for (const m of token.match(/(?:pcomp|lcomp)_\d{3}/g) || []) ids.add(m);
+  for (const safe_key of raw_actor_by_key.keys()) {
+    const actor_re = new RegExp(`(?:^|[\\s_-])actor_${safe_key}(?=$|\\s|_(?:pcomp|lcomp)_\\d{3}|_actor_)`);
+    if (actor_re.test(token)) ids.add(`actor_${safe_key}`);
+  }
+  return [...ids];
+}
+
+function is_arch_click_suppressed() {
+  return performance.now() < arch_pan.suppress_click_until;
+}
+
+function wire_arch_svg_interactions(svg_el, arch_data) {
+  for (const g_el of svg_el.querySelectorAll('g.node')) {
+    const target = resolve_mermaid_target(g_el);
+    if (!target) continue;
+    g_el.dataset.c4Kind = target.kind;
+    g_el.dataset.c4Id = target.id;
+    g_el.setAttribute('tabindex', '0');
+    g_el.setAttribute('role', 'button');
+    g_el.setAttribute('aria-label', `${target.kind} ${target.id}`);
+
+    g_el.addEventListener('mouseenter', (ev) => {
+      if (arch_pan.active && arch_pan.moved) return;
+      show_arch_tooltip(target, ev, arch_data);
+    });
+    g_el.addEventListener('mousemove', (ev) => {
+      if (arch_pan.active && arch_pan.moved) return;
+      position_arch_tooltip(ev);
+    });
+    g_el.addEventListener('mouseleave', () => hide_arch_tooltip());
+    g_el.addEventListener('click', (ev) => {
+      if (is_arch_click_suppressed()) return;
+      ev.stopPropagation();
+      hide_arch_tooltip();
+      const same = arch_state.selected && arch_state.selected.kind === target.kind && arch_state.selected.id === target.id;
+      select_arch_target(same ? null : target);
+    });
+    g_el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        select_arch_target(target);
+      }
+    });
+  }
+}
+
+function get_arch_neighbors(selection, arch_data) {
+  const neighbors = new Set();
+  if (!selection) return neighbors;
+  const iface_nodes = arch_data.components.filter((n) => role_of(n) === 'interface');
+  const actor_edges = derive_actor_interface_edges(arch_state.level, iface_nodes);
+  if (selection.kind === 'node') {
+    for (const e of arch_data.links) {
+      if (e.from === selection.id) neighbors.add(e.to);
+      if (e.to === selection.id) neighbors.add(e.from);
+    }
+    for (const ae of actor_edges) {
+      if (ae.target === selection.id) neighbors.add(`actor_${key_by_raw_actor.get(ae.actor)}`);
+    }
+  } else if (selection.kind === 'actor') {
+    for (const ae of actor_edges) {
+      if (ae.actor === selection.id) neighbors.add(ae.target);
+    }
+  }
+  return neighbors;
+}
+
+function sync_arch_svg_highlight() {
+  const svg_el = $('arch-pan-layer')?.querySelector('svg');
+  if (!svg_el) return;
+  const arch_data = get_arch_data(arch_state.level);
+  const sel = arch_state.selected;
+  const sel_token = sel ? (sel.kind === 'actor' ? `actor_${key_by_raw_actor.get(sel.id)}` : sel.id) : null;
+  const neighbors = get_arch_neighbors(sel, arch_data);
+
+  for (const g_el of svg_el.querySelectorAll('g.node[data-c4-id]')) {
+    const token = g_el.dataset.c4Kind === 'actor' ? `actor_${key_by_raw_actor.get(g_el.dataset.c4Id)}` : g_el.dataset.c4Id;
+    const is_sel = Boolean(sel_token && token === sel_token);
+    const is_rel = Boolean(sel_token && !is_sel && neighbors.has(token));
+    const is_dim = Boolean(sel_token && !is_sel && !is_rel && !arch_data.deploy_ids.has(sel?.id));
+    g_el.classList.toggle('c4-selected', is_sel);
+    g_el.classList.toggle('c4-neighbor', is_rel);
+    g_el.classList.toggle('c4-dim', is_dim);
+  }
+
+  for (const path_el of svg_el.querySelectorAll('g.edgePaths path, path.flowchart-link')) {
+    const ends = parse_edge_endpoints(path_el);
+    if (!sel_token || !ends.length) {
+      path_el.classList.remove('c4-edge-hot', 'c4-edge-dim');
+      continue;
+    }
+    const touches_sel = ends.includes(sel_token);
+    path_el.classList.toggle('c4-edge-hot', touches_sel);
+    path_el.classList.toggle('c4-edge-dim', !touches_sel);
+  }
+
+  for (const btn of document.querySelectorAll('.arch-deploy-btn')) {
+    const dn_id = btn.dataset.deployId;
+    btn.classList.toggle('active', Boolean(sel && sel.kind === 'node' && sel.id === dn_id));
+  }
+}
+
+function apply_arch_viewport_transform() {
+  const pan_layer = $('arch-pan-layer');
+  if (pan_layer) {
+    pan_layer.style.transform = `translate(${arch_state.pan_x}px, ${arch_state.pan_y}px) scale(${arch_state.scale})`;
+  }
+  const pct = $('arch-pct');
+  if (pct) pct.textContent = `${Math.round(arch_state.scale * 100)}%`;
+}
+
+function zoom_arch_around_point(next_scale, client_x, client_y) {
+  const viewport = $('arch-viewport');
+  if (!viewport) return;
+  const clamped = Math.max(0.35, Math.min(2.6, next_scale));
+  const rect = viewport.getBoundingClientRect();
+  const vx = client_x != null ? client_x - rect.left : rect.width / 2;
+  const vy = client_y != null ? client_y - rect.top : rect.height / 2;
+  const prev = arch_state.scale || 1;
+  const world_x = (vx - arch_state.pan_x) / prev;
+  const world_y = (vy - arch_state.pan_y) / prev;
+  arch_state.scale = clamped;
+  arch_state.pan_x = vx - world_x * clamped;
+  arch_state.pan_y = vy - world_y * clamped;
+  apply_arch_viewport_transform();
+}
+
+function reset_arch_zoom_100() {
+  const viewport = $('arch-viewport');
+  const svg_el = $('arch-pan-layer')?.querySelector('svg');
+  if (!viewport || !svg_el) return;
+  const bw = Number(svg_el.dataset.baseW || 900);
+  const bh = Number(svg_el.dataset.baseH || 500);
+  arch_state.scale = 1;
+  arch_state.pan_x = Math.round((viewport.clientWidth - bw) / 2);
+  arch_state.pan_y = Math.round(Math.max(20, (viewport.clientHeight - bh) / 2));
+  apply_arch_viewport_transform();
+}
+
+function fit_arch_to_viewport() {
+  const viewport = $('arch-viewport');
+  const svg_el = $('arch-pan-layer')?.querySelector('svg');
+  if (!viewport || !svg_el) return;
+  const bw = Number(svg_el.dataset.baseW || 900);
+  const bh = Number(svg_el.dataset.baseH || 500);
+  const vw = Math.max(320, viewport.clientWidth);
+  const vh = Math.max(320, viewport.clientHeight);
+  const pad = 40;
+  const scale = Math.max(0.35, Math.min(1.2, Math.min((vw - pad) / bw, (vh - pad) / bh)));
+  arch_state.scale = scale;
+  arch_state.pan_x = Math.round((vw - bw * scale) / 2);
+  arch_state.pan_y = Math.round((vh - bh * scale) / 2);
+  apply_arch_viewport_transform();
+}
+
+function wire_arch_viewport(viewport) {
+  viewport.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== 0) return;
+    arch_pan.active = true;
+    arch_pan.moved = false;
+    arch_pan.start_x = ev.clientX;
+    arch_pan.start_y = ev.clientY;
+    arch_pan.start_pan_x = arch_state.pan_x;
+    arch_pan.start_pan_y = arch_state.pan_y;
+  });
+
+  viewport.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    hide_arch_tooltip();
+    const factor = ev.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoom_arch_around_point(arch_state.scale * factor, ev.clientX, ev.clientY);
+  }, { passive: false });
+
+  viewport.addEventListener('click', () => {
+    if (is_arch_click_suppressed()) return;
+    if (arch_state.selected) select_arch_target(null);
+  });
+}
+
+function download_arch_svg() {
+  const svg_el = $('arch-pan-layer')?.querySelector('svg');
+  if (!svg_el) return;
+  const blob = new Blob([svg_el.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: `specloom_c4_${arch_state.level}_${arch_state.dir.toLowerCase()}.svg` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function select_arch_target(target) {
+  arch_state.selected = target;
+  sync_arch_svg_highlight();
+  render_arch_panel();
+}
+
+function jump_arch_node(node_id) {
+  const n = byId.get(node_id);
+  if (!n) return;
+  if ((n.phase === 'pcomp' || n.phase === 'lcomp') && n.phase !== arch_state.level) {
+    arch_state.level = n.phase;
+    arch_state.selected = { kind: 'node', id: node_id };
+    arch_state.auto_fitted = false;
+    arch_state.rendered_key = '';
+    render_architecture_tab();
+    return;
+  }
+  select_arch_target({ kind: 'node', id: node_id });
+}
+
+function arch_chip_button(node_id) {
+  const n = byId.get(node_id);
+  if (!n) return h('span', { class: 'arch-chip' }, node_id);
+  return h('button', {
+    class: 'arch-chip',
+    type: 'button',
+    title: n.summary || n.title,
+    onclick: () => jump_arch_node(node_id),
+  }, `${node_id} · ${n.title}`);
+}
+
+function render_arch_panel() {
+  const panel = $('arch-panel');
+  if (!panel) return;
+  panel.replaceChildren();
+  const arch_data = get_arch_data(arch_state.level);
+  const sel = arch_state.selected;
+
+  if (!sel) {
+    const ov = G.overview;
+    const ifaces = arch_data.components.filter((n) => role_of(n) === 'interface');
+    const ctrls = arch_data.components.filter((n) => role_of(n) === 'controller');
+    const stores = arch_data.components.filter((n) => role_of(n) === 'storage');
+
+    panel.append(
+      h('div', { class: 'eyebrow' }, arch_state.level === 'pcomp' ? 'Physical Architecture Overview' : 'Logical Architecture Overview'),
+      h('h3', { class: 'arch-title', style: 'margin-top:0' }, ov?.name || G.project),
+      ov?.tagline ? h('p', { class: 'arch-summary' }, ov.tagline) : null,
+      h('div', { class: 'arch-stat-grid' },
+        h('div', { class: 'arch-stat' }, h('div', { class: 'num' }, String(ifaces.length)), h('div', { class: 'lbl' }, 'Interfaces')),
+        h('div', { class: 'arch-stat' }, h('div', { class: 'num' }, String(ctrls.length)), h('div', { class: 'lbl' }, 'Controllers')),
+        h('div', { class: 'arch-stat' }, h('div', { class: 'num' }, String(stores.length)), h('div', { class: 'lbl' }, 'Storage'))),
+      h('div', { class: 'arch-note', style: 'margin-bottom:12px' },
+        'Hover any C4 box or external actor for an executive summary. Click any box to inspect stack, interfaces, logical functions, dependencies, and code paths.'),
+      arch_data.components.length
+        ? h('div', { class: 'arch-section' },
+          h('div', { class: 'arch-label' }, `Components (${arch_data.components.length}) · Click to inspect`),
+          arch_data.components.map((n) => {
+            const role = role_of(n);
+            const w = arch_data.wave_by_id.get(n.id);
+            return h('button', {
+              class: 'arch-quick-item',
+              type: 'button',
+              onclick: () => select_arch_target({ kind: 'node', id: n.id }),
+            },
+            h('span', {},
+              h('strong', { class: 'mono', style: 'font-size:11.5px;margin-right:6px' }, n.id),
+              h('span', {}, n.title)),
+            h('span', { style: 'display:inline-flex;gap:4px;flex-shrink:0' },
+              w !== undefined ? h('span', { class: 'pill small' }, `W${w}`) : null,
+              h('span', { class: `pill small ${role}` }, role)));
+          }))
+        : null,
+    );
+    return;
+  }
+
+  if (sel.kind === 'actor') {
+    const iface_nodes = arch_data.components.filter((n) => role_of(n) === 'interface');
+    const connected = derive_actor_interface_edges(arch_state.level, iface_nodes)
+      .filter((ae) => ae.actor === sel.id)
+      .map((ae) => ae.target);
+    const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.actors || []).includes(sel.id));
+
+    panel.append(
+      h('div', { class: 'arch-head-bar' },
+        h('div', { class: 'arch-pills' },
+          h('span', { class: 'pill small actor' }, 'External Actor'),
+          h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, sel.id)),
+        h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, '← Overview')),
+      h('h3', { class: 'arch-title' }, sel.id),
+      h('p', { class: 'arch-summary' },
+        `External actor interacting with ${connected.length} interface component${connected.length === 1 ? '' : 's'} at the ${arch_state.level.toUpperCase()} level.`),
+      h('div', { class: 'arch-section' },
+        h('div', { class: 'arch-label' }, `Connected Interface Boxes (${connected.length})`),
+        h('div', { class: 'arch-chips' }, connected.length ? connected.map(arch_chip_button) : h('span', { class: 'quiet' }, 'none'))),
+      caps.length ? h('div', { class: 'arch-section' },
+        h('div', { class: 'arch-label' }, `System Capabilities (${caps.length})`),
+        caps.map((c) => h('div', { class: 'arch-note', style: 'margin-top:6px' },
+          h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+            h('span', { class: 'mono', style: 'font-size:11px;font-weight:600' }, `${c.id} · ${c.title}`),
+            h('button', { class: 'btn-subtle', type: 'button', onclick: () => openReader(c.id) }, 'Read spec')),
+          c.summary ? h('div', { style: 'margin-top:4px' }, c.summary) : null))) : null,
+    );
+    return;
+  }
+
+  const n = byId.get(sel.id);
+  if (!n) return;
+  const f = facet_map(n);
+  const is_deploy = pcomp_type_of(n) === 'node';
+  const role = is_deploy ? 'deployment' : role_of(n);
+  const wave = arch_data.wave_by_id.get(n.id);
+  const realized_targets = G.edges.filter((e) => e.kind === 'realizes' && e.from === n.id).map((e) => e.to);
+  const realized_by_pcomps = n.phase === 'lcomp'
+    ? G.edges.filter((e) => e.kind === 'realizes' && e.to === n.id && byId.get(e.from)?.phase === 'pcomp').map((e) => e.from)
+    : [];
+  const hosted_by = n.phase === 'pcomp' ? G.edges.filter((e) => e.kind === 'hosts' && e.to === n.id).map((e) => e.from) : [];
+  const hosts_children = is_deploy ? G.edges.filter((e) => e.kind === 'hosts' && e.from === n.id).map((e) => e.to) : [];
+  const depends_out = arch_data.links.filter((e) => e.from === n.id).map((e) => e.to);
+  const needed_by_in = arch_data.links.filter((e) => e.to === n.id).map((e) => e.from);
+
+  const direct_functions = f['Functions'] || [];
+  const inherited_functions = n.phase === 'pcomp'
+    ? realized_targets.flatMap((lid) => {
+        const lf = facet_map(byId.get(lid));
+        return (lf['Functions'] || []).map((fn) => `${fn} (${lid})`);
+      })
+    : [];
+
+  panel.append(
+    h('div', { class: 'arch-head-bar' },
+      h('div', { class: 'arch-pills' },
+        h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, n.id),
+        h('span', { class: `pill small ${role}` }, role),
+        h('span', { class: `pill small ${n.status}` }, n.status),
+        wave !== undefined ? h('span', { class: 'pill small' }, `Wave ${wave}`) : null,
+        n.deliveryState ? h('span', { class: `pill small ${n.deliveryState}` }, n.deliveryState.replace('_', ' ')) : null),
+      h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, '← Overview')),
+    h('h3', { class: 'arch-title' }, n.title),
+    h('div', { class: 'arch-actions' },
+      h('button', { class: 'btn primary', type: 'button', onclick: () => openReader(n.id, { diagrams: n.diagrams > 0 }) }, 'Read full spec'),
+      h('button', { class: 'btn', type: 'button', onclick: () => select(n.id, true) }, 'Show in Traceability')),
+    h('p', { class: 'arch-summary', style: 'margin-top:10px' }, n.summary || 'No summary provided.'),
+    n.deliveryNote ? h('div', { class: 'arch-note' }, h('strong', {}, 'Progress note: '), n.deliveryNote) : null,
+    realized_targets.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, n.phase === 'pcomp' ? 'Realizes Logical Components' : 'Satisfies System Capabilities'),
+      h('div', { class: 'arch-chips' }, realized_targets.map((tid) => {
+        const t = byId.get(tid);
+        if (n.phase === 'pcomp') return arch_chip_button(tid);
+        return h('button', { class: 'arch-chip', type: 'button', title: t?.summary || '', onclick: () => openReader(tid) }, `${tid}${t ? ` · ${t.title}` : ''}`);
+      }))) : null,
+    realized_by_pcomps.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, 'Realized by Physical Components'),
+      h('div', { class: 'arch-chips' }, realized_by_pcomps.map(arch_chip_button))) : null,
+    hosted_by.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, 'Hosted On Deployment Node'),
+      h('div', { class: 'arch-chips' }, hosted_by.map(arch_chip_button))) : null,
+    hosts_children.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, `Hosts Physical Components (${hosts_children.length})`),
+      h('div', { class: 'arch-chips' }, hosts_children.map(arch_chip_button))) : null,
+    (f['Runtime stack'] || []).length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, 'Runtime Stack'),
+      h('div', { class: 'arch-chips' }, f['Runtime stack'].map((item) => h('span', { class: 'arch-chip' }, item)))) : null,
+    (f['Interfaces'] || []).length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, `Interfaces / Ports (${f['Interfaces'].length})`),
+      h('ul', { class: 'arch-list' }, f['Interfaces'].map((item) => h('li', {}, item)))) : null,
+    direct_functions.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, `Logical Functions (${direct_functions.length})`),
+      h('ul', { class: 'arch-list' }, direct_functions.map((item) => h('li', {}, item)))) : null,
+    inherited_functions.length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, `Logical Functions (via ${realized_targets.join(', ')})`),
+      h('ul', { class: 'arch-list' }, inherited_functions.map((item) => h('li', {}, item)))) : null,
+    (f['Code paths'] || []).length ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, `Code Paths (${f['Code paths'].length})`),
+      h('ul', { class: 'arch-list' }, f['Code paths'].map((item) => h('li', {}, item)))) : null,
+    (depends_out.length || needed_by_in.length) ? h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, n.phase === 'lcomp' ? 'Component Exchanges' : 'Dependencies'),
+      depends_out.length ? h('div', { style: 'margin-bottom:8px' },
+        h('div', { class: 'mono', style: 'font-size:10.5px;color:var(--gray-500);margin-bottom:4px' },
+          n.phase === 'lcomp' ? `Outgoing (${depends_out.length}):` : `Depends on (${depends_out.length}):`),
+        h('div', { class: 'arch-chips' }, depends_out.map(arch_chip_button))) : null,
+      needed_by_in.length ? h('div', {},
+        h('div', { class: 'mono', style: 'font-size:10.5px;color:var(--gray-500);margin-bottom:4px' },
+          n.phase === 'lcomp' ? `Incoming (${needed_by_in.length}):` : `Needed by (${needed_by_in.length}):`),
+        h('div', { class: 'arch-chips' }, needed_by_in.map(arch_chip_button))) : null) : null,
+    h('div', { class: 'arch-section' },
+      h('div', { class: 'arch-label' }, 'Source File'),
+      h('div', { class: 'mono', style: 'font-size:11px;color:var(--gray-500);word-break:break-all' }, n.file)),
+  );
+}
+
+function render_arch_header_controls() {
+  const host = $('arch-header-controls');
+  if (!host) return;
+  const has_pcomp = G.nodes.some((n) => n.phase === 'pcomp');
+  const has_lcomp = G.nodes.some((n) => n.phase === 'lcomp');
+  const arch_data = get_arch_data(arch_state.level);
+
+  host.replaceChildren(
+    arch_data.deploy_nodes.map((dn) => h('button', {
+      class: 'arch-deploy-btn',
+      type: 'button',
+      'data-deploy-id': dn.id,
+      title: dn.summary || dn.title,
+      onclick: () => {
+        const same = arch_state.selected && arch_state.selected.kind === 'node' && arch_state.selected.id === dn.id;
+        select_arch_target(same ? null : { kind: 'node', id: dn.id });
+      },
+    },
+    h('span', { class: 'pill small deployment' }, 'deployment node'),
+    h('span', { class: 'mono' }, `${dn.id} · ${dn.title}`))),
+    (has_pcomp || has_lcomp) ? h('div', { class: 'seg', role: 'group', 'aria-label': 'Architecture Level' },
+      has_pcomp ? h('button', {
+        'aria-pressed': String(arch_state.level === 'pcomp'),
+        onclick: () => {
+          if (arch_state.level === 'pcomp') return;
+          arch_state.level = 'pcomp';
+          arch_state.selected = null;
+          arch_state.auto_fitted = false;
+          arch_state.rendered_key = '';
+          render_architecture_tab();
+        },
+      }, 'Physical (PCOMP)') : null,
+      has_lcomp ? h('button', {
+        'aria-pressed': String(arch_state.level === 'lcomp'),
+        onclick: () => {
+          if (arch_state.level === 'lcomp') return;
+          arch_state.level = 'lcomp';
+          arch_state.selected = null;
+          arch_state.auto_fitted = false;
+          arch_state.rendered_key = '';
+          render_architecture_tab();
+        },
+      }, 'Logical (LCOMP)') : null) : null,
+  );
+}
+
+let arch_render_seq = 0;
+async function render_architecture_tab() {
+  render_arch_header_controls();
+  render_arch_panel();
+
+  const stage = $('arch-stage');
+  if (!stage) return;
+  const arch_data = get_arch_data(arch_state.level);
+  const all_count = arch_data.components.length + arch_data.deploy_nodes.length;
+
+  if (!all_count) {
+    arch_state.rendered_key = '';
+    stage.replaceChildren(h('div', { class: 'arch-empty' },
+      'No logical or physical architecture components are defined in .specloom/ yet. Add components in 03_logical_architecture or 04_physical_architecture, then regenerate.'));
+    return;
+  }
+
+  const desired_key = `${arch_state.level}|${arch_state.dir}|${arch_state.group}`;
+  if (arch_state.rendered_key === desired_key && $('arch-pan-layer')?.querySelector('svg')) {
+    sync_arch_svg_highlight();
+    if (!arch_state.auto_fitted) {
+      arch_state.auto_fitted = true;
+      requestAnimationFrame(() => fit_arch_to_viewport());
+    }
+    return;
+  }
+
+  const token = ++arch_render_seq;
+  stage.replaceChildren();
+  const src = build_c4_mermaid(arch_state.level);
+
+  const toolbar = h('div', { class: 'arch-toolbar' },
+    h('div', { class: 'arch-controls' },
+      h('div', { class: 'seg' },
+        h('button', { 'aria-pressed': String(arch_state.dir === 'LR'), onclick: () => { arch_state.dir = 'LR'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Left → Right'),
+        h('button', { 'aria-pressed': String(arch_state.dir === 'TB'), onclick: () => { arch_state.dir = 'TB'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Top → Bottom')),
+      arch_state.level === 'pcomp' && (G.deliveryProgress?.waves || []).length ? h('div', { class: 'seg' },
+        h('button', { 'aria-pressed': String(arch_state.group === 'role'), onclick: () => { arch_state.group = 'role'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Group: BCE Role'),
+        h('button', { 'aria-pressed': String(arch_state.group === 'wave'), onclick: () => { arch_state.group = 'wave'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Group: Build Wave')) : null),
+    h('div', { class: 'arch-controls' },
+      h('button', { class: 'btn', onclick: () => zoom_arch_around_point(arch_state.scale / 1.2) }, '−'),
+      h('span', { class: 'mono', id: 'arch-pct', style: 'font-size:11.5px;min-width:44px;text-align:center' }, `${Math.round(arch_state.scale * 100)}%`),
+      h('button', { class: 'btn', onclick: () => zoom_arch_around_point(arch_state.scale * 1.2) }, '+'),
+      h('button', { class: 'btn', onclick: () => fit_arch_to_viewport() }, 'Center / Fit'),
+      h('button', { class: 'btn', onclick: () => reset_arch_zoom_100() }, '100%'),
+      h('button', { class: 'btn', 'aria-pressed': String(arch_state.show_source), onclick: () => { arch_state.show_source = !arch_state.show_source; $('arch-src').hidden = !arch_state.show_source; } }, 'Mermaid source'),
+      h('button', { class: 'btn', onclick: () => download_arch_svg() }, 'Download SVG')));
+
+  const hint = h('div', { class: 'arch-hint' },
+    h('span', {}, 'Drag canvas to pan · Scroll to zoom · Hover box for executive summary · Click box or actor for deep-dive · Esc to clear'),
+    h('span', { class: 'mono', style: 'font-size:11px;color:var(--gray-500)' },
+      `${arch_data.components.length} boxes · ${arch_data.links.length} ${arch_data.edge_kind} edges · ${all_system_actors.length} actors`));
+
+  const pan_layer = h('div', { class: 'arch-pan-layer', id: 'arch-pan-layer' },
+    h('p', { class: 'mono', style: 'color:var(--gray-500);padding:20px' }, 'Rendering C4 diagram…'));
+  const viewport = h('div', { class: 'arch-viewport', id: 'arch-viewport' }, pan_layer);
+  const pre = h('pre', { class: 'arch-src', id: 'arch-src', hidden: !arch_state.show_source }, src);
+  stage.append(toolbar, hint, viewport, pre);
+  wire_arch_viewport(viewport);
+
+  try {
+    await ensureMermaid();
+    if (token !== arch_render_seq) return;
+    const { svg } = await window.mermaid.render(`mmd-arch-${++mermaidSeq}`, src);
+    if (token !== arch_render_seq) return;
+    pan_layer.innerHTML = svg;
+    const svg_el = pan_layer.querySelector('svg');
+    if (svg_el) {
+      const bw = Number(svg_el.viewBox?.baseVal?.width || svg_el.getBoundingClientRect().width || 900);
+      const bh = Number(svg_el.viewBox?.baseVal?.height || svg_el.getBoundingClientRect().height || 500);
+      svg_el.dataset.baseW = String(bw);
+      svg_el.dataset.baseH = String(bh);
+      svg_el.style.maxWidth = 'none';
+      svg_el.setAttribute('width', String(Math.round(bw)));
+      svg_el.setAttribute('height', String(Math.round(bh)));
+      arch_state.rendered_key = desired_key;
+      if (!arch_state.auto_fitted) {
+        arch_state.auto_fitted = true;
+        fit_arch_to_viewport();
+      } else {
+        apply_arch_viewport_transform();
+      }
+      wire_arch_svg_interactions(svg_el, arch_data);
+      sync_arch_svg_highlight();
+    }
+  } catch (err) {
+    pan_layer.replaceChildren(h('p', { class: 'gap-note', style: 'padding:20px' }, err?.message || String(err)));
+  }
+}
+
+window.addEventListener('pointermove', (ev) => {
+  if (!arch_pan.active) return;
+  const dx = ev.clientX - arch_pan.start_x;
+  const dy = ev.clientY - arch_pan.start_y;
+  if (!arch_pan.moved && Math.hypot(dx, dy) > 5) {
+    arch_pan.moved = true;
+    $('arch-viewport')?.classList.add('dragging');
+    hide_arch_tooltip();
+  }
+  if (arch_pan.moved) {
+    arch_state.pan_x = arch_pan.start_pan_x + dx;
+    arch_state.pan_y = arch_pan.start_pan_y + dy;
+    apply_arch_viewport_transform();
+  }
+});
+
+function end_arch_pan_drag() {
+  if (!arch_pan.active) return;
+  const did_move = arch_pan.moved;
+  arch_pan.active = false;
+  arch_pan.moved = false;
+  $('arch-viewport')?.classList.remove('dragging');
+  if (did_move) arch_pan.suppress_click_until = performance.now() + 140;
+}
+
+window.addEventListener('pointerup', end_arch_pan_drag);
+window.addEventListener('pointercancel', end_arch_pan_drag);
+window.addEventListener('scroll', () => hide_arch_tooltip(), { passive: true });
+
 renderHeader();
 renderStats();
 wire();
@@ -1681,6 +2805,7 @@ renderReport();
 {
   const initialHash = location.hash.slice(1);
   if (initialHash === 'guide') setTab('guide');
+  else if (initialHash === 'architecture') setTab('architecture');
   else { setTab('overview'); select(initialHash); }
 }
 </script>

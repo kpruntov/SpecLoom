@@ -4,6 +4,15 @@ All notable changes to SpecLoom are documented in this file.
 
 ---
 
+## v6.3.0
+
+* **Interactive C4 Architecture Tab:** `specloom export --format html` now includes a dedicated **Architecture** tab (`Overview | Architecture | How it works`, deep-linkable via `#architecture`) rendering offline Mermaid C4 component diagrams at both `Physical (PCOMP)` and `Logical (LCOMP)` levels.
+* **Hover Executive Tooltips & Sticky Deep-Dive Panel:** Hovering any component box or external actor displays an executive summary tooltip; clicking highlights direct neighbors/edges and populates a sticky engineering deep-dive side panel with runtime stack, interfaces/ports, logical functions (inherited from realized `lcomp_*` at `PCOMP`), code paths, clickable dependency jumps, `Read full spec`, and `Show in Traceability`.
+* **Mouse Pan/Zoom & Generic Workspace Support:** Smooth 2D click-and-drag canvas panning, cursor-anchored mouse-wheel zoom, `Center / Fit`, `100%`, `Left → Right` / `Top → Bottom`, `BCE Role` / `Build Wave` grouping, `Mermaid source`, and `Download SVG`. Works generically across single, multi-node, or unhosted workspaces with sequence-derived actor-to-interface links.
+* **Non-Breaking Upgrade from v6.2.0:** Zero breaking changes to `.specloom/` specs, schemas, or CLI/MCP commands; simply run `specloom export --format html` to generate the new Architecture view.
+
+---
+
 ## v6.2.0
 
 * **Optional `.specloom/progress.yaml`:** Track module implementation (`not_started`, `in_progress`, `implemented`) per `pcomp_*` and automated test verification (`not_started`, `in_progress`, `verified`) per `fchain_*`, plus optional 1-line handoff `note` entries without altering `.specloom/01..05/` specs or `agreed_hash`.
