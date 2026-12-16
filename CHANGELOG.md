@@ -4,6 +4,14 @@ All notable changes to SpecLoom are documented in this file.
 
 ---
 
+## v6.3.1
+
+* **Fixed C4 Hover, Click, Pan & Zoom Interactions:** Replaced remaining `el_by_id` tooltip lookups in `assets/specviz/template.html` with `$('arch-tooltip')` so hover executive summaries, box clicks, mouse drag-pan, and wheel-zoom work without `ReferenceError`.
+* **Fixed Deep-Dive Panel `null` Strings:** Added `set_children` in `assets/specviz/template.html` to flatten child arrays and drop `null`/`false` values, eliminating literal `"null"` text nodes in the Architecture side panel and properly rendering deployment node header buttons.
+* **Template Static Check Regression Guard:** Added a TypeScript `checkJs` undefined-identifier check for exported HTML inline scripts in `tests/fchain_005_rollup_and_export.test.ts`.
+
+---
+
 ## v6.3.0
 
 * **Interactive C4 Architecture Tab:** `specloom export --format html` now includes a dedicated **Architecture** tab (`Overview | Architecture | How it works`, deep-linkable via `#architecture`) rendering offline Mermaid C4 component diagrams at both `Physical (PCOMP)` and `Logical (LCOMP)` levels.

@@ -122,7 +122,7 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 
 ---
 
-## What's New in v6.3.0
+## What's New in v6.3.x
 
 * **Interactive C4 Architecture Tab:** `specloom export --format html` now includes a dedicated **Architecture** tab (`Overview | Architecture | How it works`, deep-linkable via `#architecture`) rendering offline Mermaid C4 component diagrams at both `Physical (PCOMP)` and `Logical (LCOMP)` levels.
 * **Hover Executive Tooltips & Sticky Deep-Dive Panel:** Hovering any component box or external actor displays an executive summary tooltip; clicking highlights direct neighbors/edges and populates a sticky engineering deep-dive side panel with runtime stack, interfaces/ports, logical functions (inherited from realized `lcomp_*` at `PCOMP`), code paths, clickable dependency jumps, `Read full spec`, and `Show in Traceability`.

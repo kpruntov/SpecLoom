@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   compute_coverage_gaps,
@@ -660,7 +661,27 @@ fchain_001:
 
     const inline_scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
     expect(inline_scripts.length).toBeGreaterThan(0);
-    expect(() => new Function(inline_scripts[inline_scripts.length - 1][1])).not.toThrow();
+    const script_body = inline_scripts[inline_scripts.length - 1][1];
+    expect(() => new Function(script_body)).not.toThrow();
+
+    const source_file = ts.createSourceFile('specviz.js', script_body, ts.ScriptTarget.ES2022, true);
+    const compiler_opts: ts.CompilerOptions = {
+      allowJs: true,
+      checkJs: true,
+      noEmit: true,
+      target: ts.ScriptTarget.ES2022,
+      lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
+    };
+    const compiler_host = ts.createCompilerHost(compiler_opts);
+    const orig_get_source = compiler_host.getSourceFile.bind(compiler_host);
+    compiler_host.getSourceFile = (file_name, ...rest) =>
+      file_name === 'specviz.js' ? source_file : orig_get_source(file_name, ...rest);
+    const program = ts.createProgram(['specviz.js'], compiler_opts, compiler_host);
+    const undef_diags = program
+      .getSemanticDiagnostics(source_file)
+      .filter((d) => d.code === 2304 || d.code === 2552)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+    expect(undef_diags).toEqual([]);
 
     const exported_md = export_stakeholder_report(temp_ws, {
       format: 'md',

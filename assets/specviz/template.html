@@ -1956,6 +1956,13 @@ const pcomp_type_of = (n) => {
 };
 const esc_mmd_text = (s) => String(s || '').replace(/"/g, "'").replace(/[<>]/g, '');
 
+function set_children(el, ...kids) {
+  el.replaceChildren();
+  for (const kid of kids.flat()) {
+    if (kid != null && kid !== false) el.append(kid);
+  }
+}
+
 const all_system_actors = [...new Set(
   G.nodes.filter((n) => n.phase === 'sc').flatMap((n) => n.actors || []),
 )].sort();
@@ -2154,12 +2161,12 @@ function build_c4_mermaid(level) {
 }
 
 function hide_arch_tooltip() {
-  const tt = el_by_id('arch-tooltip');
+  const tt = $('arch-tooltip');
   if (tt) tt.hidden = true;
 }
 
 function position_arch_tooltip(ev) {
-  const tt = el_by_id('arch-tooltip');
+  const tt = $('arch-tooltip');
   if (!tt || tt.hidden) return;
   const pad = 14;
   const rect = tt.getBoundingClientRect();
@@ -2172,9 +2179,8 @@ function position_arch_tooltip(ev) {
 }
 
 function show_arch_tooltip(target, ev, arch_data) {
-  const tt = el_by_id('arch-tooltip');
+  const tt = $('arch-tooltip');
   if (!tt) return;
-  tt.replaceChildren();
 
   if (target.kind === 'node') {
     const n = byId.get(target.id);
@@ -2185,7 +2191,7 @@ function show_arch_tooltip(target, ev, arch_data) {
     const realized = G.edges.filter((e) => e.kind === 'realizes' && e.from === n.id).map((e) => e.to);
     const realized_by = G.edges.filter((e) => e.kind === 'realizes' && e.to === n.id && byId.get(e.from)?.phase === 'pcomp').map((e) => e.from);
 
-    tt.append(
+    set_children(tt,
       h('div', { class: 'tt-top' },
         h('span', { class: 'mono', style: 'font-size:11px;color:var(--gray-500)' }, n.id),
         h('span', { class: `pill small ${role}` }, role),
@@ -2204,7 +2210,7 @@ function show_arch_tooltip(target, ev, arch_data) {
     );
   } else if (target.kind === 'actor') {
     const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.actors || []).includes(target.id));
-    tt.append(
+    set_children(tt,
       h('div', { class: 'tt-top' },
         h('span', { class: 'pill small actor' }, 'External Actor'),
         h('span', { class: 'mono', style: 'font-size:11px' }, target.id)),
@@ -2468,7 +2474,6 @@ function arch_chip_button(node_id) {
 function render_arch_panel() {
   const panel = $('arch-panel');
   if (!panel) return;
-  panel.replaceChildren();
   const arch_data = get_arch_data(arch_state.level);
   const sel = arch_state.selected;
 
@@ -2478,7 +2483,7 @@ function render_arch_panel() {
     const ctrls = arch_data.components.filter((n) => role_of(n) === 'controller');
     const stores = arch_data.components.filter((n) => role_of(n) === 'storage');
 
-    panel.append(
+    set_children(panel,
       h('div', { class: 'eyebrow' }, arch_state.level === 'pcomp' ? 'Physical Architecture Overview' : 'Logical Architecture Overview'),
       h('h3', { class: 'arch-title', style: 'margin-top:0' }, ov?.name || G.project),
       ov?.tagline ? h('p', { class: 'arch-summary' }, ov.tagline) : null,
@@ -2518,7 +2523,7 @@ function render_arch_panel() {
       .map((ae) => ae.target);
     const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.actors || []).includes(sel.id));
 
-    panel.append(
+    set_children(panel,
       h('div', { class: 'arch-head-bar' },
         h('div', { class: 'arch-pills' },
           h('span', { class: 'pill small actor' }, 'External Actor'),
@@ -2542,7 +2547,10 @@ function render_arch_panel() {
   }
 
   const n = byId.get(sel.id);
-  if (!n) return;
+  if (!n) {
+    panel.replaceChildren();
+    return;
+  }
   const f = facet_map(n);
   const is_deploy = pcomp_type_of(n) === 'node';
   const role = is_deploy ? 'deployment' : role_of(n);
@@ -2564,7 +2572,7 @@ function render_arch_panel() {
       })
     : [];
 
-  panel.append(
+  set_children(panel,
     h('div', { class: 'arch-head-bar' },
       h('div', { class: 'arch-pills' },
         h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, n.id),
@@ -2633,7 +2641,7 @@ function render_arch_header_controls() {
   const has_lcomp = G.nodes.some((n) => n.phase === 'lcomp');
   const arch_data = get_arch_data(arch_state.level);
 
-  host.replaceChildren(
+  set_children(host,
     arch_data.deploy_nodes.map((dn) => h('button', {
       class: 'arch-deploy-btn',
       type: 'button',
