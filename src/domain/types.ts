@@ -84,6 +84,8 @@ export interface open_decision_item {
   id: string;
   owner: string;
   text: string;
+  resolution?: string;
+  resolved_at?: string;
 }
 
 export interface open_decision_record {
@@ -93,6 +95,8 @@ export interface open_decision_record {
   id: string;
   owner: string;
   text: string;
+  resolution?: string;
+  resolved_at?: string;
 }
 
 export interface external_realization_item {
@@ -111,6 +115,7 @@ export interface artifact_frontmatter {
   external_realizations?: external_realization_item[];
   realizes?: string[];
   system_actors?: string[];
+  external_systems?: string[];
   system_functions?: string[];
   quality_attributes?: string[];
   constraints?: string[];
@@ -230,6 +235,41 @@ export interface impact_report {
   optional_code_mentions: string[];
 }
 
+export interface file_impact_report {
+  changed_files: string[];
+  unmapped_files: string[];
+  owning_pcomps: string[];
+  touched_specs: string[];
+  affected_fchains: string[];
+  upstream_contracts: string[];
+  recommended_test_paths: string[];
+  optional_code_mentions: string[];
+}
+
+export type junit_chain_status = 'passed' | 'failed' | 'skipped' | 'not_run';
+
+export interface junit_chain_result {
+  fchain_id: string;
+  status: junit_chain_status;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface junit_summary {
+  file: string;
+  total_chains: number;
+  passed_chains: number;
+  failed_chains: number;
+  skipped_chains: number;
+  not_run_chains: number;
+  total_cases: number;
+  passed_cases: number;
+  failed_cases: number;
+  skipped_cases: number;
+}
+
 export interface referencing_chain_context {
   id: string;
   title: string;
@@ -255,6 +295,7 @@ export interface context_pack {
   code_paths: string[];
   test_paths: string[];
   optional_code_mentions: string[];
+  estimated_tokens: number;
 }
 
 export type pcomp_delivery_state = 'not_started' | 'in_progress' | 'implemented';
@@ -301,15 +342,18 @@ export interface fchain_delivery_status {
   missing_test_paths: string[];
   physical_components: string[];
   blocked_by: string[];
+  junit_result?: junit_chain_result;
 }
 
 export interface delivery_progress_summary {
   has_progress_file: boolean;
   waves: dependency_wave[];
+  ready_parallel_pcomps: string[];
   physical_components: pcomp_delivery_status[];
   functional_chains: fchain_delivery_status[];
   pcomp_counts: Record<pcomp_delivery_state, number>;
   fchain_counts: Record<fchain_delivery_state, number>;
+  junit_summary?: junit_summary;
 }
 
 export interface chain_readiness {
@@ -321,6 +365,7 @@ export interface chain_readiness {
   test_paths: string[];
   missing_test_paths: string[];
   ready: boolean;
+  junit_result?: junit_chain_result;
 }
 
 export interface capability_readiness {
@@ -339,6 +384,7 @@ export interface readiness_rollup {
   functional_chains: chain_readiness[];
   system_capabilities: capability_readiness[];
   operational_capabilities: capability_readiness[];
+  junit_summary?: junit_summary;
 }
 
 export type export_format = 'md' | 'html' | 'json' | 'all';
@@ -347,6 +393,8 @@ export interface export_options {
   format?: export_format;
   out?: string;
   json_out?: string;
+  split_vendor?: boolean;
+  junit_path?: string;
 }
 
 export interface viz_graph_stats {
@@ -378,6 +426,7 @@ export interface viz_graph_node {
   file: string;
   tags: string[];
   actors: string[];
+  externalSystems?: string[];
   facets: { label: string; items: string[] }[];
   summary: string;
   body: string;
@@ -390,6 +439,7 @@ export interface viz_graph_node {
   missingTests: string[];
   deliveryState?: delivery_state;
   deliveryNote?: string;
+  junitResult?: junit_chain_result;
 }
 
 export interface viz_graph_edge {
@@ -415,8 +465,17 @@ export interface viz_graph_payload {
   edges: viz_graph_edge[];
   issues: viz_graph_issue[];
   openDecisions: { id: string; section: string | null; text: string }[];
+  resolvedDecisions?: {
+    id: string;
+    decisionId: string;
+    owner: string;
+    text: string;
+    resolution: string;
+    resolvedAt?: string;
+  }[];
   staleChildren: stale_child_entry[];
   deliveryProgress: delivery_progress_summary;
+  junitSummary?: junit_summary;
   stats: viz_graph_stats;
 }
 
@@ -426,6 +485,7 @@ export interface export_result {
   html_path?: string;
   json_path?: string;
   vendor_path?: string;
+  standalone?: boolean;
   markdown?: string;
   rollup: readiness_rollup;
   stats?: viz_graph_stats;
@@ -436,4 +496,6 @@ export interface onboard_result {
   created_files: string[];
   discovered_code_paths: string[];
   discovered_test_paths: string[];
+  detected_runtime_stack?: string[];
+  inferred_role?: component_role_type;
 }

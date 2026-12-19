@@ -54,6 +54,15 @@
       },
       "description": "External human, agent, or tool actors interacting with the system boundary."
     },
+    "external_systems": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "description": "Optional external APIs, services, or third-party systems rendered separately from human actors in C4 architecture diagrams."
+    },
     "system_functions": {
       "type": "array",
       "minItems": 1,
@@ -100,6 +109,14 @@
           "text": {
             "type": "string",
             "minLength": 1
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolved_at": {
+            "type": "string",
+            "minLength": 4
           }
         }
       },

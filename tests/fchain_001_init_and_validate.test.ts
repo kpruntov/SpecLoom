@@ -52,18 +52,25 @@ describe('fchain_001: Initialize workspace and validate specification integrity'
     );
     expect(existsSync(join(root, 'AGENTS.md'))).toBe(true);
     expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('<!-- specloom:start -->');
+    expect(existsSync(join(root, '.github/agents/specloom.agent.md'))).toBe(true);
+    const agent_md = readFileSync(join(root, '.github/agents/specloom.agent.md'), 'utf8');
+    expect(agent_md).toContain('name: SpecLoom');
+    expect(agent_md).toContain('.agents/skills/specloom_operational_capabilities/SKILL.md');
 
     const custom_oc_path = join(root, '.specloom/01_operational_capabilities/oc_001_custom.md');
     writeFileSync(custom_oc_path, 'custom_marker', 'utf8');
     writeFileSync(join(root, '.specloom/overview.md'), 'custom_overview', 'utf8');
+    writeFileSync(join(root, '.github/agents/specloom.agent.md'), 'custom_agent', 'utf8');
     const agents_before = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 
     const second = init_workspace(root);
     expect(second.created_dirs).toHaveLength(0);
     expect(second.skipped_files).toContain('.specloom/overview.md');
     expect(second.skipped_files).toContain('AGENTS.md');
+    expect(second.skipped_files).toContain('.github/agents/specloom.agent.md');
     expect(readFileSync(custom_oc_path, 'utf8')).toBe('custom_marker');
     expect(readFileSync(join(root, '.specloom/overview.md'), 'utf8')).toBe('custom_overview');
+    expect(readFileSync(join(root, '.github/agents/specloom.agent.md'), 'utf8')).toBe('custom_agent');
     expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe(agents_before);
   });
 

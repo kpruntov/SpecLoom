@@ -4,6 +4,22 @@ All notable changes to SpecLoom are documented in this file.
 
 ---
 
+## v6.4.0
+
+* **Standalone Single-File HTML Overview & `--split-vendor`:** `specloom export --format html` now defaults to a single self-contained offline HTML file lazily loading inline MIT-licensed `marked` and `mermaid`; pass `--split-vendor` to opt out to a sibling `vendor/` folder.
+* **External Systems & C4 `Trace flow` Overlay:** Added optional `external_systems` on `sc_*` (rendered on the right side of C4 diagrams and accepted as valid BCE sequence actors) plus a `Trace flow` functional-chain overlay with step-by-step walkthrough on the Architecture tab.
+* **Reverse Code-to-Spec Impact:** Added `specloom impact --files <paths...>` and `specloom impact --changed [base]` (plus `files` / `changed` / `base` on `specloom_impact`) to trace changed files back to affected `pcomp_*`, `fchain_*`, `lcomp_*`, `sc_*`, `oc_*`, and `test_paths`.
+* **Zero-Dependency JUnit XML Test Ingestion:** Added `--junit <path>` to `specloom status` and `specloom export` (and `junit_path` on `specloom_status` / `specloom_export`) to roll up live pass/fail test counts across CLI, Markdown, JSON, and HTML exports.
+* **Multi-Team & Agent Delivery Enhancements:**
+  * **"Ready to Build in Parallel"** unblocked-module list with copy-ready `specloom context <id> --format md` commands in `status --progress` and the HTML Delivery tab.
+  * **Lightweight Decision Resolution Log:** Optional `resolution` and `resolved_at` fields on `open_decisions` across all four schemas, splitting Open vs. Resolved in `status` and adding a collapsible Resolved Decisions log in HTML exports.
+  * **Smarter Brownfield `onboard`:** Automatic `runtime_stack` detection from manifests (`package.json`, `pyproject.toml`, `requirements.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle*`, plus extension fallback) and `component_role` inference (`storage` / `interface` / `controller`).
+  * **Context Budget Guard:** Added `estimated_tokens` (`~N tokens`) in `specloom context` plus non-blocking `context_budget_exceeded` (`>8000` tokens) advisories in `specloom check --lint`.
+* **Updated Skills, `AGENTS.md`, Docs & VS Code Copilot Agent:** Updated all 6 bundled skills, `AGENTS.md`, and `docs/*`, and added `.github/agents/specloom.agent.md` scaffolding to `init` and `upgrade`.
+* **Non-Breaking Upgrade from v6.3.x:** Run `specloom upgrade` in existing workspaces to refresh schemas, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md`.
+
+---
+
 ## v6.3.1
 
 * **Fixed C4 Hover, Click, Pan & Zoom Interactions:** Replaced remaining `el_by_id` tooltip lookups in `assets/specviz/template.html` with `$('arch-tooltip')` so hover executive summaries, box clicks, mouse drag-pan, and wheel-zoom work without `ReferenceError`.

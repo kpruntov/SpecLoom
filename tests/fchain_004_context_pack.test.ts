@@ -6,6 +6,7 @@ import {
   assemble_context_pack,
   render_context_pack_markdown,
 } from '../src/controllers/context_controller.js';
+import { lint_workspace } from '../src/controllers/validation_controller.js';
 import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
 
 const temp_dirs: string[] = [];
@@ -135,8 +136,16 @@ fchain_004:
 
     const md = render_context_pack_markdown(pack);
     expect(md).toContain('- Project: **SpecLoom** —');
+    expect(pack.estimated_tokens).toBeGreaterThan(0);
+    expect(md).toContain(`- Estimated size: ~${pack.estimated_tokens} tokens`);
     expect(md).toContain('## Delivery Progress');
     expect(md).toContain('- `pcomp_006`: `in_progress` — Adding delivery progress metadata');
     expect(md).toContain('- `fchain_004`: `verified` — End-to-end chain verified');
+  });
+
+  it('emits advisory context_budget_exceeded lint warnings when a slice exceeds threshold', () => {
+    const repo_root = resolve(process.cwd());
+    const warnings = lint_workspace(repo_root, undefined, { context_budget_tokens: 100 });
+    expect(warnings.some((w) => w.code === 'context_budget_exceeded')).toBe(true);
   });
 });

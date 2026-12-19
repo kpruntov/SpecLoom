@@ -128,7 +128,7 @@ export function assemble_context_pack(
     }
   }
 
-  return {
+  const pack: context_pack = {
     target,
     ...(overview ? { overview } : {}),
     upstream,
@@ -138,7 +138,10 @@ export function assemble_context_pack(
     code_paths: [...code_path_set].sort(),
     test_paths: [...test_path_set].sort(),
     optional_code_mentions: [...mention_set].sort(),
+    estimated_tokens: 0,
   };
+  pack.estimated_tokens = Math.ceil(render_context_pack_markdown(pack).length / 4);
+  return pack;
 }
 
 /**
@@ -156,6 +159,9 @@ export function render_context_pack_markdown(pack: context_pack): string {
   }
   lines.push(`- Type: \`${pack.target.type}\` | Status: \`${pack.target.effective_status}\``);
   lines.push(`- File: \`${pack.target.relative_path}\``);
+  if (pack.estimated_tokens > 0) {
+    lines.push(`- Estimated size: ~${pack.estimated_tokens} tokens`);
+  }
   lines.push('');
   lines.push('## Target Specification');
   lines.push(pack.target.body.trim());

@@ -1,5 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type onboard_result } from '../domain/types.js';
+import { type component_role_type, type onboard_result } from '../domain/types.js';
 import { scan_repo_paths, write_spec_file } from '../storage/workspace_store.js';
 import { init_workspace, parse_all_artifacts } from './validation_controller.js';
 
@@ -34,6 +35,81 @@ function is_test_path(rel_path: string): boolean {
   );
 }
 
+function detect_runtime_stack(workspace_root: string, code_paths: string[]): string[] {
+  const stack = new Set<string>();
+  const pkg_path = join(workspace_root, 'package.json');
+  if (existsSync(pkg_path)) {
+    stack.add('nodejs');
+    try {
+      const pkg = JSON.parse(readFileSync(pkg_path, 'utf8')) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+      const deps = new Set([
+        ...Object.keys(pkg.dependencies ?? {}),
+        ...Object.keys(pkg.devDependencies ?? {}),
+      ]);
+      if (deps.has('typescript')) stack.add('typescript');
+      if (deps.has('vitest')) stack.add('vitest');
+      if (deps.has('jest')) stack.add('jest');
+      if (deps.has('react')) stack.add('react');
+      if (deps.has('next')) stack.add('nextjs');
+      if (deps.has('express')) stack.add('express');
+      if (deps.has('fastify')) stack.add('fastify');
+    } catch {
+      // Ignore malformed package.json during heuristic detection
+    }
+  }
+  const pyproject_path = join(workspace_root, 'pyproject.toml');
+  if (existsSync(pyproject_path)) {
+    stack.add('python');
+    try {
+      const text = readFileSync(pyproject_path, 'utf8');
+      if (/fastapi/i.test(text)) stack.add('fastapi');
+      if (/django/i.test(text)) stack.add('django');
+      if (/pytest/i.test(text)) stack.add('pytest');
+    } catch {
+      // Ignore unreadable pyproject.toml
+    }
+  } else if (existsSync(join(workspace_root, 'requirements.txt'))) {
+    stack.add('python');
+  }
+  if (existsSync(join(workspace_root, 'go.mod'))) stack.add('go');
+  if (existsSync(join(workspace_root, 'Cargo.toml'))) stack.add('rust');
+  if (
+    existsSync(join(workspace_root, 'pom.xml')) ||
+    existsSync(join(workspace_root, 'build.gradle')) ||
+    existsSync(join(workspace_root, 'build.gradle.kts'))
+  ) {
+    stack.add('java');
+  }
+
+  if (stack.size === 0) {
+    for (const cp of code_paths) {
+      if (/\.(ts|tsx)$/i.test(cp)) stack.add('typescript');
+      else if (/\.(js|jsx|mjs|cjs)$/i.test(cp)) stack.add('javascript');
+      else if (/\.py$/i.test(cp)) stack.add('python');
+      else if (/\.go$/i.test(cp)) stack.add('go');
+      else if (/\.rs$/i.test(cp)) stack.add('rust');
+      else if (/\.java$/i.test(cp)) stack.add('java');
+    }
+  }
+  return [...stack].sort();
+}
+
+function infer_component_role(code_paths: string[]): component_role_type {
+  if (code_paths.length === 0) return 'controller';
+  const matches_storage = code_paths.every((cp) =>
+    /(?:^|\/)(?:storage|store|db|database|repositories|repository|models|migrations)(?:\/|$)/i.test(cp),
+  );
+  if (matches_storage) return 'storage';
+  const matches_interface = code_paths.every((cp) =>
+    /(?:^|\/)(?:interfaces|interface|api|routes|cli|handlers|mcp|controllers\/http|views)(?:\/|$)/i.test(cp),
+  );
+  if (matches_interface) return 'interface';
+  return 'controller';
+}
+
 /**
  * Inspects targeted source/test paths in an existing repository and scaffolds a draft
  * five-phase slice without modifying any application source files.
@@ -60,6 +136,8 @@ export function onboard_target_slice(
 
   const safe_code_paths =
     discovered_code_paths.length > 0 ? discovered_code_paths : [`src/${slug}/`];
+  const detected_runtime_stack = detect_runtime_stack(workspace_root, discovered_code_paths);
+  const inferred_role = infer_component_role(discovered_code_paths);
 
   const oc_rel = `.specloom/01_operational_capabilities/${oc_id}_${slug}.md`;
   const sc_rel = `.specloom/02_system_capabilities/${sc_id}_${slug}.md`;
@@ -150,7 +228,7 @@ type: logical_component
 title: ${title_label} Logical Component
 status: draft
 agreed_hash: null
-component_role: controller
+component_role: ${inferred_role}
 realizes:
   - ${sc_id}
 logical_functions:
@@ -177,6 +255,10 @@ Isolates ${title_label} domain rules from surrounding legacy modules.
   );
 
   const code_paths_yaml = safe_code_paths.map((p) => `  - ${p}`).join('\n');
+  const runtime_stack_yaml =
+    detected_runtime_stack.length > 0
+      ? `\nruntime_stack:\n${detected_runtime_stack.map((s) => `  - ${s}`).join('\n')}`
+      : '';
   write_spec_file(
     join(workspace_root, pcomp_rel),
     `---
@@ -186,9 +268,9 @@ title: ${title_label} Physical Module
 status: draft
 agreed_hash: null
 pcomp_type: behavioral
-component_role: controller
+component_role: ${inferred_role}
 realizes:
-  - ${lcomp_id}
+  - ${lcomp_id}${runtime_stack_yaml}
 code_paths:
 ${code_paths_yaml}
 interfaces:
@@ -260,5 +342,7 @@ sequenceDiagram
     created_files: [oc_rel, sc_rel, lcomp_rel, pcomp_rel, fchain_rel],
     discovered_code_paths,
     discovered_test_paths,
+    ...(detected_runtime_stack.length > 0 ? { detected_runtime_stack } : {}),
+    inferred_role,
   };
 }

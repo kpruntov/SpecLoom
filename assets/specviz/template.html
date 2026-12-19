@@ -61,6 +61,10 @@
   .pill.implemented { color: var(--slate); border-color: var(--slate); background: rgba(20,20,19,0.08); }
   .pill.in_progress { color: #8A3F25; border-color: var(--clay); background: rgba(217,119,87,0.12); }
   .pill.not_started { color: var(--gray-500); border-color: var(--gray-300); background: var(--gray-100); }
+  .pill.passed { color: var(--olive); border-color: var(--olive); background: rgba(120,140,93,0.10); }
+  .pill.failed { color: var(--rust); border-color: var(--rust); background: rgba(176,74,63,0.08); }
+  .pill.skipped { color: #8A3F25; border-color: var(--clay); background: rgba(217,119,87,0.12); }
+  .pill.not_run { color: var(--gray-500); border-color: var(--gray-300); background: var(--gray-100); }
   .pill.small { font-size: 10px; padding: 0 7px; letter-spacing: 0.04em; }
   header nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
   header nav a {
@@ -492,13 +496,62 @@
     stroke: var(--slate) !important;
     stroke-width: 2.4px !important;
   }
-  .arch-viewport svg g.node.c4-dim { opacity: 0.28; }
+  .arch-viewport svg g.node.c4-chain-active {
+    filter: drop-shadow(0 0 6px rgba(217, 119, 87, 0.45));
+  }
+  .arch-viewport svg g.node.c4-chain-active rect,
+  .arch-viewport svg g.node.c4-chain-active polygon,
+  .arch-viewport svg g.node.c4-chain-active path {
+    stroke: var(--clay) !important;
+    stroke-width: 2.6px !important;
+  }
+  .arch-viewport svg g.node.c4-dim { opacity: 0.24; }
   .arch-viewport svg path.c4-edge-hot {
     stroke: var(--clay) !important;
     stroke-width: 2.6px !important;
     opacity: 1 !important;
   }
-  .arch-viewport svg path.c4-edge-dim { opacity: 0.16 !important; }
+  .arch-viewport svg path.c4-edge-dim { opacity: 0.14 !important; }
+  .arch-select {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 5px 10px;
+    border: var(--border);
+    border-radius: 999px;
+    background: var(--white);
+    color: var(--slate);
+    cursor: pointer;
+    max-width: 290px;
+  }
+  .arch-select:focus { outline: 2px solid var(--clay); outline-offset: 1px; }
+  .arch-step-list { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
+  .arch-step-item {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 7px 9px;
+    border: 1px solid var(--gray-300);
+    border-radius: 9px;
+    background: var(--ivory);
+    font-size: 12px;
+  }
+  .arch-step-num {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ivory);
+    background: var(--slate);
+    border-radius: 999px;
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+  }
+  .arch-step-route { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 2px; }
+  .arch-step-msg { font-family: var(--mono); font-size: 11px; color: var(--gray-700); word-break: break-word; }
   .arch-src {
     margin: 12px 0 0;
     padding: 14px;
@@ -550,6 +603,7 @@
   .pill.storage { border-color: var(--olive); color: #4A5B36; background: rgba(120, 140, 93, 0.14); }
   .pill.deployment { border-style: dashed; border-color: var(--gray-500); color: var(--gray-700); background: var(--ivory); }
   .pill.actor { border-style: dashed; border-color: var(--gray-500); color: var(--gray-700); background: var(--ivory); }
+  .pill.ext_system { border-style: dashed; border-color: var(--slate); color: var(--slate); background: var(--gray-100); }
 
   .arch-chip {
     font-family: var(--mono);
@@ -849,6 +903,7 @@
 
 <div class="arch-tooltip" id="arch-tooltip" hidden role="tooltip"></div>
 
+<!-- __INLINE_VENDOR__ -->
 <script type="application/json" id="graph-data">__GRAPH_JSON__</script>
 <script>
 const G = JSON.parse(document.getElementById('graph-data').textContent);
@@ -1005,6 +1060,20 @@ function renderStats() {
         h('div', { class: 'bar' },
           dp.fchain_counts.verified ? h('i', { style: `width:${(dp.fchain_counts.verified / fDenom) * 100}%;background:var(--olive)`, title: `verified: ${dp.fchain_counts.verified}` }) : null,
           dp.fchain_counts.in_progress ? h('i', { style: `width:${(dp.fchain_counts.in_progress / fDenom) * 100}%;background:var(--clay)`, title: `in_progress: ${dp.fchain_counts.in_progress}` }) : null)),
+    );
+  }
+  if (G.junitSummary) {
+    const js = G.junitSummary;
+    const jDenom = Math.max(1, js.total_chains);
+    const cls = js.failed_chains > 0 ? 'bad' : js.passed_chains > 0 ? 'ok' : '';
+    document.getElementById('stats').append(
+      card(cls, 'JUnit Tests',
+        [String(js.passed_chains), h('small', {}, ` / ${js.total_chains}`)],
+        `chains passed · ${js.failed_chains} failed · ${js.not_run_chains} not run (${js.passed_cases}/${js.total_cases} cases)`,
+        h('div', { class: 'bar' },
+          js.passed_chains ? h('i', { style: `width:${(js.passed_chains / jDenom) * 100}%;background:var(--olive)`, title: `passed: ${js.passed_chains}` }) : null,
+          js.failed_chains ? h('i', { style: `width:${(js.failed_chains / jDenom) * 100}%;background:var(--rust)`, title: `failed: ${js.failed_chains}` }) : null,
+          js.skipped_chains ? h('i', { style: `width:${(js.skipped_chains / jDenom) * 100}%;background:var(--clay)`, title: `skipped: ${js.skipped_chains}` }) : null)),
     );
   }
 }
@@ -1447,6 +1516,13 @@ function renderDelivery() {
     h('button', { class: 'btn', onclick: () => setAllOpen(false) }, 'Collapse all'),
     h('button', { class: 'btn', onclick: () => setAllOpen(true) }, 'Expand all')));
 
+  if (dp.ready_parallel_pcomps?.length) {
+    host.append(h('div', { class: 'arch-note', style: 'margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+      h('strong', { class: 'mono', style: 'font-size:11px;text-transform:uppercase' }, 'Ready to build in parallel:'),
+      h('div', { class: 'tags' }, dp.ready_parallel_pcomps.map(idChip)),
+      h('span', { class: 'quiet' }, 'unblocked modules ready for parallel dispatch')));
+  }
+
   const pcompMap = new Map(dp.physical_components.map((p) => [p.id, p]));
   for (const w of dp.waves) {
     const implInWave = w.pcomp_ids.filter((pid) => pcompMap.get(pid)?.state === 'implemented').length;
@@ -1483,7 +1559,9 @@ function renderDelivery() {
           fc.title,
           fc.note ? h('span', { class: 'delivery-note' }, fc.note) : null,
           fc.blocked_by.length ? h('div', { class: 'delivery-blocked' }, h('span', {}, 'blocked by:'), fc.blocked_by.map(idChip)) : null),
-        h('div', { class: 'delivery-meta' }, `tests ${present}/${fc.test_paths.length} · spec ${fc.refinement_stage}`)));
+        h('div', { class: 'delivery-meta' },
+          fc.junit_result ? h('span', { class: `pill small ${fc.junit_result.status}`, style: 'margin-right:8px' }, `junit: ${fc.junit_result.status} ${fc.junit_result.passed}/${fc.junit_result.total}`) : null,
+          `tests ${present}/${fc.test_paths.length} · spec ${fc.refinement_stage}`)));
     }
     host.append(chainBox);
   }
@@ -1492,11 +1570,17 @@ function renderDelivery() {
 /* ---------- actors ---------- */
 function renderActors() {
   const host = document.getElementById('actor-tables');
-  for (const [key, title] of [['oc', 'Operational actors'], ['sc', 'System actors']]) {
+  const groups = [
+    ['oc', 'Operational actors', (n) => n.actors],
+    ['sc', 'System actors', (n) => n.actors],
+    ['sc', 'External systems', (n) => n.externalSystems || []],
+  ];
+  for (const [key, title, getter] of groups) {
     const cols = G.nodes.filter((n) => n.phase === key);
     if (!cols.length) continue;
     const actors = new Map();
-    for (const n of cols) for (const a of n.actors) actors.set(a, [...(actors.get(a) ?? []), n.id]);
+    for (const n of cols) for (const a of getter(n)) actors.set(a, [...(actors.get(a) ?? []), n.id]);
+    if (!actors.size) continue;
     const sorted = [...actors].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
     const head = h('tr', {}, h('th', {}, title), cols.map((n) => h('th', { title: n.title }, h('button', { onclick: () => select(n.id, true) }, n.id))), h('th', {}, '#'));
     const body = sorted.map(([actor, ids]) => h('tr', {},
@@ -1595,9 +1679,29 @@ function renderLinks() {
 /* ---------- decisions + resolution report ---------- */
 function renderDecisions() {
   const host = document.getElementById('decision-rows');
-  if (!G.openDecisions.length) return host.append(h('div', { class: 'empty-note' }, 'No open decisions are written in the specifications.'));
-  host.append(...G.openDecisions.map((d) => h('div', { class: 'row' }, h('div', {}, idChip(d.id)),
-    h('div', { class: 'what' }, d.text, h('span', { class: 'where' }, `${byId.get(d.id).title} · ${d.section ?? 'text'}`)))));
+  if (!G.openDecisions.length) {
+    host.append(h('div', { class: 'empty-note' }, 'No open decisions are written in the specifications.'));
+  } else {
+    host.append(...G.openDecisions.map((d) => h('div', { class: 'row' }, h('div', {}, idChip(d.id)),
+      h('div', { class: 'what' }, d.text, h('span', { class: 'where' }, `${byId.get(d.id).title} · ${d.section ?? 'text'}`)))));
+  }
+  const resolved = G.resolvedDecisions ?? [];
+  if (resolved.length) {
+    const box = h('details', { class: 'rows delivery-group', style: 'margin-top:14px', open: false },
+      h('summary', { class: 'delivery-group-head' },
+        h('span', {}, h('span', { class: 'delivery-chev' }), `Resolved decisions (${resolved.length})`),
+        h('span', {}, 'Decision log')));
+    for (const d of resolved) {
+      const dateTag = d.resolvedAt ? ` · ${d.resolvedAt}` : '';
+      box.append(h('div', { class: 'row check' },
+        h('span', { class: 'mark ok' }, '✓'),
+        h('div', {}, idChip(d.id)),
+        h('div', { class: 'what' },
+          h('div', {}, `[${d.decisionId}] (${d.owner})${dateTag} — ${d.text}`),
+          h('span', { class: 'where' }, `Resolution: ${d.resolution}`))));
+    }
+    host.parentElement.append(box);
+  }
 }
 
 function renderReport() {
@@ -1659,12 +1763,31 @@ function renderReport() {
 const reader = { stack: [], diagrams: false, raw: false, token: 0 };
 const dlg = $('reader');
 const scripts = {};
-// Libraries load only when the reader opens, so the overview itself stays small.
+const INLINE_VENDOR_MAP = {
+  'vendor/marked.umd.js': 'vendor-marked',
+  'vendor/mermaid.min.js': 'vendor-mermaid',
+};
+// Libraries load only when the reader or Architecture tab opens, so initial Overview stays fast.
 const loadScript = (src) => (scripts[src] ??= new Promise((resolve, reject) => {
+  const inline_id = INLINE_VENDOR_MAP[src];
+  const inline_el = inline_id ? document.getElementById(inline_id) : null;
   const el = document.createElement('script');
-  el.src = src;
-  el.onload = resolve;
-  el.onerror = () => { delete scripts[src]; reject(new Error(`Could not load ${src}. Keep the vendor folder next to this page. specloom export --format html copies it.`)); };
+  let blob_url = null;
+  if (inline_el && inline_el.textContent && inline_el.textContent.trim().length > 0) {
+    blob_url = URL.createObjectURL(new Blob([inline_el.textContent], { type: 'text/javascript' }));
+    el.src = blob_url;
+  } else {
+    el.src = src;
+  }
+  el.onload = () => {
+    if (blob_url) URL.revokeObjectURL(blob_url);
+    resolve();
+  };
+  el.onerror = () => {
+    if (blob_url) URL.revokeObjectURL(blob_url);
+    delete scripts[src];
+    reject(new Error(`Could not load ${src}. Use standalone export or keep the vendor folder next to this page.`));
+  };
   document.head.append(el);
 }));
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1926,6 +2049,7 @@ const arch_state = {
   level: G.nodes.some((n) => n.phase === 'pcomp') ? 'pcomp' : 'lcomp',
   dir: 'LR',
   group: 'role',
+  chain_id: null,
   selected: null,
   show_source: false,
   scale: 1,
@@ -1963,9 +2087,15 @@ function set_children(el, ...kids) {
   }
 }
 
+const all_external_systems = [...new Set(
+  G.nodes.filter((n) => n.phase === 'sc').flatMap((n) => n.externalSystems || []),
+)].sort();
+
+const ext_system_set = new Set(all_external_systems);
+
 const all_system_actors = [...new Set(
   G.nodes.filter((n) => n.phase === 'sc').flatMap((n) => n.actors || []),
-)].sort();
+)].filter((a) => !ext_system_set.has(a)).sort();
 
 const raw_actor_by_key = new Map();
 const key_by_raw_actor = new Map();
@@ -1974,6 +2104,156 @@ for (const raw_actor of all_system_actors) {
   while (raw_actor_by_key.has(safe)) safe = `${safe}_`;
   raw_actor_by_key.set(safe, raw_actor);
   key_by_raw_actor.set(raw_actor, safe);
+}
+
+const raw_ext_by_key = new Map();
+const key_by_raw_ext = new Map();
+for (const raw_ext of all_external_systems) {
+  let safe = String(raw_ext).replace(/[^a-zA-Z0-9_]/g, '_') || 'ext';
+  while (raw_ext_by_key.has(safe)) safe = `${safe}_`;
+  raw_ext_by_key.set(safe, raw_ext);
+  key_by_raw_ext.set(raw_ext, safe);
+}
+
+function build_lcomp_by_pcomp_map() {
+  const map = new Map();
+  for (const e of G.edges) {
+    if (e.kind === 'realizes' && byId.get(e.from)?.phase === 'pcomp' && byId.get(e.to)?.phase === 'lcomp') {
+      map.set(e.from, [...(map.get(e.from) || []), e.to]);
+    }
+  }
+  return map;
+}
+
+function derive_ext_system_edges(level, components) {
+  if (!all_external_systems.length) return [];
+  const comp_ids = new Set(components.map((n) => n.id));
+  const lcomp_by_pcomp = build_lcomp_by_pcomp_map();
+  const by_ext = new Map(all_external_systems.map((x) => [x, new Map()]));
+
+  const resolve_comp_targets = (token) => {
+    const m = token.match(/(?:pcomp|lcomp)_\d{3}/);
+    if (!m) return [];
+    const id = m[0];
+    if (comp_ids.has(id)) return [id];
+    if (level === 'lcomp' && id.startsWith('pcomp_')) {
+      return (lcomp_by_pcomp.get(id) || []).filter((lid) => comp_ids.has(lid));
+    }
+    return [];
+  };
+
+  for (const fc of G.nodes.filter((n) => n.phase === 'fchain')) {
+    const seq_re = /^\s*([a-zA-Z0-9_-]+)\s*-[->]+>?\s*([a-zA-Z0-9_-]+)\s*:/gm;
+    for (const m of (fc.body || '').matchAll(seq_re)) {
+      const left_ext = raw_ext_by_key.has(m[1]) ? raw_ext_by_key.get(m[1]) : (key_by_raw_ext.has(m[1]) ? m[1] : null);
+      const right_ext = raw_ext_by_key.has(m[2]) ? raw_ext_by_key.get(m[2]) : (key_by_raw_ext.has(m[2]) ? m[2] : null);
+      if (left_ext && !right_ext) {
+        for (const cid of resolve_comp_targets(m[2])) {
+          by_ext.get(left_ext).set(`in|${cid}`, { ext: left_ext, comp: cid, dir: 'in' });
+        }
+      } else if (right_ext && !left_ext) {
+        for (const cid of resolve_comp_targets(m[1])) {
+          by_ext.get(right_ext).set(`out|${cid}`, { ext: right_ext, comp: cid, dir: 'out' });
+        }
+      }
+    }
+  }
+
+  const edges = [];
+  for (const ext_name of all_external_systems) {
+    const found = by_ext.get(ext_name);
+    if (!found.size) {
+      const candidates = components.filter((c) => {
+        const r = role_of(c);
+        return (r === 'interface' || r === 'storage')
+          && (c.upstream || []).some((uid) => {
+            const u = byId.get(uid);
+            return u && u.phase === 'sc' && (u.externalSystems || []).includes(ext_name);
+          });
+      });
+      const fallback = candidates.length
+        ? candidates
+        : components.filter((c) => role_of(c) === 'interface');
+      for (const c of fallback) {
+        found.set(`out|${c.id}`, { ext: ext_name, comp: c.id, dir: 'out' });
+      }
+    }
+    edges.push(...found.values());
+  }
+  return edges;
+}
+
+function parse_chain_sequence_steps(fc, level) {
+  const result = { participant_tokens: new Set(), component_ids: [], steps: [] };
+  if (!fc) return result;
+  const lcomp_by_pcomp = build_lcomp_by_pcomp_map();
+  const arch_data = get_arch_data(level);
+  const valid_comp_ids = new Set(arch_data.components.map((n) => n.id));
+
+  const edge_kind = level === 'pcomp' ? 'executes' : 'exercises';
+  const declared = G.edges
+    .filter((e) => e.from === fc.id && e.kind === edge_kind && valid_comp_ids.has(e.to))
+    .map((e) => e.to);
+  for (const cid of declared) result.participant_tokens.add(cid);
+
+  const blocks = [...(fc.body || '').matchAll(/```mermaid\s*([\s\S]*?)```/gi)]
+    .map((m) => m[1])
+    .filter((b) => /sequenceDiagram/i.test(b));
+
+  const target_level = level === 'pcomp' ? 'physical' : 'logical';
+  const chosen = blocks.find((b) => new RegExp(`%%\\s*level\\s*:\\s*${target_level}`, 'i').test(b))
+    || blocks.find((b) => (level === 'pcomp' ? /pcomp_\d{3}/.test(b) : /lcomp_\d{3}/.test(b)))
+    || blocks[0]
+    || '';
+
+  const token_for_part = (raw_part) => {
+    const clean = raw_part.trim();
+    const ext_name = raw_ext_by_key.has(clean) ? raw_ext_by_key.get(clean) : (key_by_raw_ext.has(clean) ? clean : null);
+    if (ext_name) {
+      return { token: `ext_${key_by_raw_ext.get(ext_name)}`, kind: 'ext_system', id: ext_name, label: ext_name };
+    }
+    const act_name = raw_actor_by_key.has(clean) ? raw_actor_by_key.get(clean) : (key_by_raw_actor.has(clean) ? clean : null);
+    if (act_name) {
+      return { token: `actor_${key_by_raw_actor.get(act_name)}`, kind: 'actor', id: act_name, label: act_name };
+    }
+    const cm = clean.match(/(?:pcomp|lcomp)_\d{3}/);
+    if (cm) {
+      const cid = cm[0];
+      if (valid_comp_ids.has(cid)) {
+        return { token: cid, kind: 'node', id: cid, label: cid };
+      }
+      if (level === 'lcomp' && cid.startsWith('pcomp_')) {
+        const mapped = (lcomp_by_pcomp.get(cid) || []).find((lid) => valid_comp_ids.has(lid));
+        if (mapped) return { token: mapped, kind: 'node', id: mapped, label: mapped };
+      }
+    }
+    return null;
+  };
+
+  if (chosen) {
+    const req_re = /^\s*([a-zA-Z0-9_-]+)\s*(->>|->)\s*([a-zA-Z0-9_-]+)\s*:\s*(.+?)\s*$/gm;
+    let step_num = 0;
+    for (const m of chosen.matchAll(req_re)) {
+      const from_info = token_for_part(m[1]);
+      const to_info = token_for_part(m[3]);
+      if (from_info) result.participant_tokens.add(from_info.token);
+      if (to_info) result.participant_tokens.add(to_info.token);
+      if (from_info && to_info) {
+        step_num += 1;
+        result.steps.push({
+          step_num,
+          from: from_info,
+          to: to_info,
+          label: m[4].trim(),
+        });
+      }
+    }
+  }
+
+  result.component_ids = [...result.participant_tokens]
+    .filter((t) => /^(?:pcomp|lcomp)_\d{3}$/.test(t) && valid_comp_ids.has(t))
+    .sort();
+  return result;
 }
 
 function get_arch_data(level) {
@@ -2064,6 +2344,7 @@ function build_c4_mermaid(level) {
   lines.push('  classDef ctrl fill:#FFFFFF,stroke:#141413,stroke-width:1.6px,color:#141413;');
   lines.push('  classDef store fill:#F3F6EF,stroke:#788C5D,stroke-width:1.8px,color:#141413;');
   lines.push('  classDef actor fill:#FAF9F5,stroke:#87867F,stroke-dasharray:4 3,color:#3D3D3A;');
+  lines.push('  classDef extsys fill:#F0EEE6,stroke:#3D3D3A,stroke-width:1.6px,stroke-dasharray:6 3,color:#141413;');
 
   const node_label = (n) => {
     const f = facet_map(n);
@@ -2138,6 +2419,20 @@ function build_c4_mermaid(level) {
   const iface_nodes = components.filter((n) => role_of(n) === 'interface');
   for (const edge of derive_actor_interface_edges(level, iface_nodes)) {
     lines.push(`  actor_${key_by_raw_actor.get(edge.actor)} -.-> ${edge.target}`);
+  }
+
+  if (all_external_systems.length) {
+    lines.push('  subgraph EXT_SYSTEMS["External Systems"]');
+    for (const ext_name of all_external_systems) {
+      const ekey = key_by_raw_ext.get(ext_name);
+      lines.push(`    ext_${ekey}[["${esc_mmd_text(ext_name)}"]]:::extsys`);
+    }
+    lines.push('  end');
+    for (const edge of derive_ext_system_edges(level, components)) {
+      const ekey = key_by_raw_ext.get(edge.ext);
+      if (edge.dir === 'in') lines.push(`  ext_${ekey} -.-> ${edge.comp}`);
+      else lines.push(`  ${edge.comp} -.-> ext_${ekey}`);
+    }
   }
 
   if (level === 'lcomp') {
@@ -2221,6 +2516,19 @@ function show_arch_tooltip(target, ev, arch_data) {
           : 'External actor interacting with system interfaces.'),
       h('div', { class: 'tt-cta' }, 'Click actor to inspect capabilities & interfaces →'),
     );
+  } else if (target.kind === 'ext_system') {
+    const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.externalSystems || []).includes(target.id));
+    set_children(tt,
+      h('div', { class: 'tt-top' },
+        h('span', { class: 'pill small ext_system' }, 'External System'),
+        h('span', { class: 'mono', style: 'font-size:11px' }, target.id)),
+      h('div', { class: 'tt-title' }, target.id),
+      h('p', { class: 'tt-summary' },
+        caps.length
+          ? `External service integrated by ${caps.length} system capabilit${caps.length === 1 ? 'y' : 'ies'}: ${caps.map((c) => `${c.id} (${c.title})`).join('; ')}.`
+          : 'External system interacting with the boundary.'),
+      h('div', { class: 'tt-cta' }, 'Click system to inspect integrations & capabilities →'),
+    );
   }
 
   tt.hidden = false;
@@ -2238,6 +2546,10 @@ function resolve_mermaid_target(g_el) {
     if (actor_match && raw_actor_by_key.has(actor_match[1])) {
       return { kind: 'actor', id: raw_actor_by_key.get(actor_match[1]) };
     }
+    const ext_match = raw_id.match(/(?:^|-)ext_([a-zA-Z0-9_]+?)(?:-\d+)?$/);
+    if (ext_match && raw_ext_by_key.has(ext_match[1])) {
+      return { kind: 'ext_system', id: raw_ext_by_key.get(ext_match[1]) };
+    }
   }
   return null;
 }
@@ -2251,8 +2563,12 @@ function parse_edge_endpoints(edge_el) {
   const ids = new Set();
   for (const m of token.match(/(?:pcomp|lcomp)_\d{3}/g) || []) ids.add(m);
   for (const safe_key of raw_actor_by_key.keys()) {
-    const actor_re = new RegExp(`(?:^|[\\s_-])actor_${safe_key}(?=$|\\s|_(?:pcomp|lcomp)_\\d{3}|_actor_)`);
+    const actor_re = new RegExp(`(?:^|[\\s_-])actor_${safe_key}(?=$|\\s|_(?:pcomp|lcomp)_\\d{3}|_actor_|_ext_)`);
     if (actor_re.test(token)) ids.add(`actor_${safe_key}`);
+  }
+  for (const safe_key of raw_ext_by_key.keys()) {
+    const ext_re = new RegExp(`(?:^|[\\s_-])ext_${safe_key}(?=$|\\s|_(?:pcomp|lcomp)_\\d{3}|_actor_|_ext_|_\\d+$)`);
+    if (ext_re.test(token)) ids.add(`ext_${safe_key}`);
   }
   return [...ids];
 }
@@ -2297,11 +2613,18 @@ function wire_arch_svg_interactions(svg_el, arch_data) {
   }
 }
 
+function node_token_of(kind, id) {
+  if (kind === 'actor') return `actor_${key_by_raw_actor.get(id)}`;
+  if (kind === 'ext_system') return `ext_${key_by_raw_ext.get(id)}`;
+  return id;
+}
+
 function get_arch_neighbors(selection, arch_data) {
   const neighbors = new Set();
   if (!selection) return neighbors;
   const iface_nodes = arch_data.components.filter((n) => role_of(n) === 'interface');
   const actor_edges = derive_actor_interface_edges(arch_state.level, iface_nodes);
+  const ext_edges = derive_ext_system_edges(arch_state.level, arch_data.components);
   if (selection.kind === 'node') {
     for (const e of arch_data.links) {
       if (e.from === selection.id) neighbors.add(e.to);
@@ -2310,9 +2633,16 @@ function get_arch_neighbors(selection, arch_data) {
     for (const ae of actor_edges) {
       if (ae.target === selection.id) neighbors.add(`actor_${key_by_raw_actor.get(ae.actor)}`);
     }
+    for (const xe of ext_edges) {
+      if (xe.comp === selection.id) neighbors.add(`ext_${key_by_raw_ext.get(xe.ext)}`);
+    }
   } else if (selection.kind === 'actor') {
     for (const ae of actor_edges) {
       if (ae.actor === selection.id) neighbors.add(ae.target);
+    }
+  } else if (selection.kind === 'ext_system') {
+    for (const xe of ext_edges) {
+      if (xe.ext === selection.id) neighbors.add(xe.comp);
     }
   }
   return neighbors;
@@ -2323,28 +2653,51 @@ function sync_arch_svg_highlight() {
   if (!svg_el) return;
   const arch_data = get_arch_data(arch_state.level);
   const sel = arch_state.selected;
-  const sel_token = sel ? (sel.kind === 'actor' ? `actor_${key_by_raw_actor.get(sel.id)}` : sel.id) : null;
+  const sel_token = sel ? node_token_of(sel.kind, sel.id) : null;
   const neighbors = get_arch_neighbors(sel, arch_data);
+  const active_fc = arch_state.chain_id ? byId.get(arch_state.chain_id) : null;
+  const chain_info = active_fc ? parse_chain_sequence_steps(active_fc, arch_state.level) : null;
 
   for (const g_el of svg_el.querySelectorAll('g.node[data-c4-id]')) {
-    const token = g_el.dataset.c4Kind === 'actor' ? `actor_${key_by_raw_actor.get(g_el.dataset.c4Id)}` : g_el.dataset.c4Id;
-    const is_sel = Boolean(sel_token && token === sel_token);
-    const is_rel = Boolean(sel_token && !is_sel && neighbors.has(token));
-    const is_dim = Boolean(sel_token && !is_sel && !is_rel && !arch_data.deploy_ids.has(sel?.id));
-    g_el.classList.toggle('c4-selected', is_sel);
-    g_el.classList.toggle('c4-neighbor', is_rel);
-    g_el.classList.toggle('c4-dim', is_dim);
+    const token = node_token_of(g_el.dataset.c4Kind, g_el.dataset.c4Id);
+    const in_chain = Boolean(chain_info && chain_info.participant_tokens.has(token));
+    if (chain_info && !sel_token) {
+      g_el.classList.remove('c4-selected', 'c4-neighbor');
+      g_el.classList.toggle('c4-chain-active', in_chain);
+      g_el.classList.toggle('c4-dim', !in_chain);
+    } else if (chain_info && sel_token) {
+      const is_sel = token === sel_token;
+      g_el.classList.remove('c4-chain-active');
+      g_el.classList.toggle('c4-selected', is_sel);
+      g_el.classList.toggle('c4-neighbor', !is_sel && in_chain);
+      g_el.classList.toggle('c4-dim', !is_sel && !in_chain);
+    } else {
+      const is_sel = Boolean(sel_token && token === sel_token);
+      const is_rel = Boolean(sel_token && !is_sel && neighbors.has(token));
+      const is_dim = Boolean(sel_token && !is_sel && !is_rel && !arch_data.deploy_ids.has(sel?.id));
+      g_el.classList.remove('c4-chain-active');
+      g_el.classList.toggle('c4-selected', is_sel);
+      g_el.classList.toggle('c4-neighbor', is_rel);
+      g_el.classList.toggle('c4-dim', is_dim);
+    }
   }
 
   for (const path_el of svg_el.querySelectorAll('g.edgePaths path, path.flowchart-link')) {
     const ends = parse_edge_endpoints(path_el);
-    if (!sel_token || !ends.length) {
+    if (!ends.length || (!sel_token && !chain_info)) {
       path_el.classList.remove('c4-edge-hot', 'c4-edge-dim');
       continue;
     }
-    const touches_sel = ends.includes(sel_token);
-    path_el.classList.toggle('c4-edge-hot', touches_sel);
-    path_el.classList.toggle('c4-edge-dim', !touches_sel);
+    let hot = false;
+    if (chain_info && sel_token) {
+      hot = ends.includes(sel_token) && ends.every((ep) => chain_info.participant_tokens.has(ep));
+    } else if (chain_info) {
+      hot = ends.length >= 2 && ends.every((ep) => chain_info.participant_tokens.has(ep));
+    } else if (sel_token) {
+      hot = ends.includes(sel_token);
+    }
+    path_el.classList.toggle('c4-edge-hot', hot);
+    path_el.classList.toggle('c4-edge-dim', !hot);
   }
 
   for (const btn of document.querySelectorAll('.arch-deploy-btn')) {
@@ -2477,6 +2830,63 @@ function render_arch_panel() {
   const arch_data = get_arch_data(arch_state.level);
   const sel = arch_state.selected;
 
+  const back_label = arch_state.chain_id ? `← Back to ${arch_state.chain_id}` : '← Overview';
+
+  if (!sel && arch_state.chain_id) {
+    const fc = byId.get(arch_state.chain_id);
+    if (fc) {
+      const f = facet_map(fc);
+      const info = parse_chain_sequence_steps(fc, arch_state.level);
+      const stage = (f['Stage'] && f['Stage'][0]) || 'logical_draft';
+      set_children(panel,
+        h('div', { class: 'arch-head-bar' },
+          h('div', { class: 'arch-pills' },
+            h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, fc.id),
+            h('span', { class: 'pill small' }, stage),
+            h('span', { class: `pill small ${fc.status}` }, fc.status),
+            fc.deliveryState ? h('span', { class: `pill small ${fc.deliveryState}` }, fc.deliveryState.replace('_', ' ')) : null,
+            fc.junitResult ? h('span', { class: `pill small ${fc.junitResult.status}` }, `junit: ${fc.junitResult.status} ${fc.junitResult.passed}/${fc.junitResult.total}`) : null),
+          h('button', {
+            class: 'btn-subtle',
+            type: 'button',
+            onclick: () => {
+              arch_state.chain_id = null;
+              const select_el = $('arch-chain-select');
+              if (select_el) select_el.value = '';
+              sync_arch_svg_highlight();
+              render_arch_panel();
+            },
+          }, '× Clear flow')),
+        h('h3', { class: 'arch-title' }, fc.title),
+        h('div', { class: 'arch-actions' },
+          h('button', { class: 'btn primary', type: 'button', onclick: () => openReader(fc.id, { diagrams: fc.diagrams > 0 }) }, 'View Sequence Diagram'),
+          h('button', { class: 'btn', type: 'button', onclick: () => select(fc.id, true) }, 'Show in Traceability')),
+        h('p', { class: 'arch-summary', style: 'margin-top:10px' }, fc.summary || 'Functional chain flow highlighted on the C4 diagram.'),
+        fc.deliveryNote ? h('div', { class: 'arch-note' }, h('strong', {}, 'Progress note: '), fc.deliveryNote) : null,
+        info.steps.length ? h('div', { class: 'arch-section' },
+          h('div', { class: 'arch-label' }, `Step-by-Step Walkthrough (${info.steps.length} steps)`),
+          h('ol', { class: 'arch-step-list' }, info.steps.map((st) => h('li', { class: 'arch-step-item' },
+            h('span', { class: 'arch-step-num' }, String(st.step_num)),
+            h('div', {},
+              h('div', { class: 'arch-step-route' },
+                h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target({ kind: st.from.kind, id: st.from.id }) }, st.from.label),
+                h('span', { class: 'mono', style: 'color:var(--gray-500)' }, '→'),
+                h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target({ kind: st.to.kind, id: st.to.id }) }, st.to.label)),
+              h('div', { class: 'arch-step-msg' }, st.label)))))) : null,
+        info.component_ids.length ? h('div', { class: 'arch-section' },
+          h('div', { class: 'arch-label' }, `Participating Components (${info.component_ids.length})`),
+          h('div', { class: 'arch-chips' }, info.component_ids.map(arch_chip_button))) : null,
+        (fc.checks || []).length ? h('div', { class: 'arch-section' },
+          h('div', { class: 'arch-label' }, `Verification Criteria (${fc.checks.length})`),
+          h('ul', { class: 'arch-list' }, fc.checks.map((c) => h('li', {}, c.text)))) : null,
+        (f['Test paths'] || []).length ? h('div', { class: 'arch-section' },
+          h('div', { class: 'arch-label' }, 'Test Paths'),
+          h('ul', { class: 'arch-list' }, f['Test paths'].map((tp) => h('li', {}, tp)))) : null,
+      );
+      return;
+    }
+  }
+
   if (!sel) {
     const ov = G.overview;
     const ifaces = arch_data.components.filter((n) => role_of(n) === 'interface');
@@ -2528,12 +2938,43 @@ function render_arch_panel() {
         h('div', { class: 'arch-pills' },
           h('span', { class: 'pill small actor' }, 'External Actor'),
           h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, sel.id)),
-        h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, '← Overview')),
+        h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, back_label)),
       h('h3', { class: 'arch-title' }, sel.id),
       h('p', { class: 'arch-summary' },
         `External actor interacting with ${connected.length} interface component${connected.length === 1 ? '' : 's'} at the ${arch_state.level.toUpperCase()} level.`),
       h('div', { class: 'arch-section' },
         h('div', { class: 'arch-label' }, `Connected Interface Boxes (${connected.length})`),
+        h('div', { class: 'arch-chips' }, connected.length ? connected.map(arch_chip_button) : h('span', { class: 'quiet' }, 'none'))),
+      caps.length ? h('div', { class: 'arch-section' },
+        h('div', { class: 'arch-label' }, `System Capabilities (${caps.length})`),
+        caps.map((c) => h('div', { class: 'arch-note', style: 'margin-top:6px' },
+          h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' },
+            h('span', { class: 'mono', style: 'font-size:11px;font-weight:600' }, `${c.id} · ${c.title}`),
+            h('button', { class: 'btn-subtle', type: 'button', onclick: () => openReader(c.id) }, 'Read spec')),
+          c.summary ? h('div', { style: 'margin-top:4px' }, c.summary) : null))) : null,
+    );
+    return;
+  }
+
+  if (sel.kind === 'ext_system') {
+    const connected = [...new Set(
+      derive_ext_system_edges(arch_state.level, arch_data.components)
+        .filter((xe) => xe.ext === sel.id)
+        .map((xe) => xe.comp),
+    )];
+    const caps = G.nodes.filter((n) => n.phase === 'sc' && (n.externalSystems || []).includes(sel.id));
+
+    set_children(panel,
+      h('div', { class: 'arch-head-bar' },
+        h('div', { class: 'arch-pills' },
+          h('span', { class: 'pill small ext_system' }, 'External System'),
+          h('span', { class: 'mono', style: 'font-size:12px;font-weight:600' }, sel.id)),
+        h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, back_label)),
+      h('h3', { class: 'arch-title' }, sel.id),
+      h('p', { class: 'arch-summary' },
+        `External service or system connected to ${connected.length} component${connected.length === 1 ? '' : 's'} at the ${arch_state.level.toUpperCase()} level.`),
+      h('div', { class: 'arch-section' },
+        h('div', { class: 'arch-label' }, `Connected Components (${connected.length})`),
         h('div', { class: 'arch-chips' }, connected.length ? connected.map(arch_chip_button) : h('span', { class: 'quiet' }, 'none'))),
       caps.length ? h('div', { class: 'arch-section' },
         h('div', { class: 'arch-label' }, `System Capabilities (${caps.length})`),
@@ -2580,7 +3021,7 @@ function render_arch_panel() {
         h('span', { class: `pill small ${n.status}` }, n.status),
         wave !== undefined ? h('span', { class: 'pill small' }, `Wave ${wave}`) : null,
         n.deliveryState ? h('span', { class: `pill small ${n.deliveryState}` }, n.deliveryState.replace('_', ' ')) : null),
-      h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, '← Overview')),
+      h('button', { class: 'btn-subtle', type: 'button', onclick: () => select_arch_target(null) }, back_label)),
     h('h3', { class: 'arch-title' }, n.title),
     h('div', { class: 'arch-actions' },
       h('button', { class: 'btn primary', type: 'button', onclick: () => openReader(n.id, { diagrams: n.diagrams > 0 }) }, 'Read full spec'),
@@ -2711,6 +3152,21 @@ async function render_architecture_tab() {
   stage.replaceChildren();
   const src = build_c4_mermaid(arch_state.level);
 
+  const fchains = G.nodes.filter((n) => n.phase === 'fchain');
+  const chain_select = fchains.length ? h('select', {
+    class: 'arch-select',
+    id: 'arch-chain-select',
+    'aria-label': 'Trace functional chain flow',
+    onchange: (ev) => {
+      arch_state.chain_id = ev.target.value || null;
+      arch_state.selected = null;
+      sync_arch_svg_highlight();
+      render_arch_panel();
+    },
+  },
+  h('option', { value: '' }, 'Trace flow: All components'),
+  fchains.map((fc) => h('option', { value: fc.id, selected: arch_state.chain_id === fc.id ? true : undefined }, `${fc.id} · ${fc.title}`))) : null;
+
   const toolbar = h('div', { class: 'arch-toolbar' },
     h('div', { class: 'arch-controls' },
       h('div', { class: 'seg' },
@@ -2718,7 +3174,8 @@ async function render_architecture_tab() {
         h('button', { 'aria-pressed': String(arch_state.dir === 'TB'), onclick: () => { arch_state.dir = 'TB'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Top → Bottom')),
       arch_state.level === 'pcomp' && (G.deliveryProgress?.waves || []).length ? h('div', { class: 'seg' },
         h('button', { 'aria-pressed': String(arch_state.group === 'role'), onclick: () => { arch_state.group = 'role'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Group: BCE Role'),
-        h('button', { 'aria-pressed': String(arch_state.group === 'wave'), onclick: () => { arch_state.group = 'wave'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Group: Build Wave')) : null),
+        h('button', { 'aria-pressed': String(arch_state.group === 'wave'), onclick: () => { arch_state.group = 'wave'; arch_state.auto_fitted = false; arch_state.rendered_key = ''; render_architecture_tab(); } }, 'Group: Build Wave')) : null,
+      chain_select),
     h('div', { class: 'arch-controls' },
       h('button', { class: 'btn', onclick: () => zoom_arch_around_point(arch_state.scale / 1.2) }, '−'),
       h('span', { class: 'mono', id: 'arch-pct', style: 'font-size:11.5px;min-width:44px;text-align:center' }, `${Math.round(arch_state.scale * 100)}%`),
@@ -2731,7 +3188,7 @@ async function render_architecture_tab() {
   const hint = h('div', { class: 'arch-hint' },
     h('span', {}, 'Drag canvas to pan · Scroll to zoom · Hover box for executive summary · Click box or actor for deep-dive · Esc to clear'),
     h('span', { class: 'mono', style: 'font-size:11px;color:var(--gray-500)' },
-      `${arch_data.components.length} boxes · ${arch_data.links.length} ${arch_data.edge_kind} edges · ${all_system_actors.length} actors`));
+      `${arch_data.components.length} boxes · ${arch_data.links.length} ${arch_data.edge_kind} edges · ${all_system_actors.length} actors${all_external_systems.length ? ` · ${all_external_systems.length} external systems` : ''}`));
 
   const pan_layer = h('div', { class: 'arch-pan-layer', id: 'arch-pan-layer' },
     h('p', { class: 'mono', style: 'color:var(--gray-500);padding:20px' }, 'Rendering C4 diagram…'));

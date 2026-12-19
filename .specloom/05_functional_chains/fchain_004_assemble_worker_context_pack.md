@@ -3,7 +3,7 @@ id: fchain_004
 type: functional_chain
 title: Assemble Self-Contained Worker Context Pack
 status: agreed
-agreed_hash: d0f01ee4f45a3d9f570141aae0424246ee5445edacf4dd63bb88393ae0174721
+agreed_hash: 411f0989c55497178936dab12387f3cb77db01d9cb3a94cefd37898eee371ee4
 refinement_stage: physical_refined
 realizes:
   - sc_004
@@ -60,3 +60,4 @@ sequenceDiagram
 - [ ] Unrelated capabilities and components outside the target slice stay excluded from the returned `context_pack`.
 - [ ] Both JSON output and `render_context_pack_markdown` output remain deterministic across repeated calls.
 - [ ] Context assembly performs zero disk writes so concurrent worker agents never contend on locks.
+- [ ] Returned context packs include approximate `estimated_tokens`, and `lint_workspace` emits non-blocking `context_budget_exceeded` warnings when a slice exceeds threshold.

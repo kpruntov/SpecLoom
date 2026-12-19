@@ -3,7 +3,7 @@ id: sc_005
 type: system_capability
 title: Track Functional Chain Refinement and Roll Up Test Verification Readiness
 status: agreed
-agreed_hash: 39c086e00f0b56bc6b12d36f8af99d5cf48e1e806d9c5c6fabe9252ee69bc81b
+agreed_hash: d593402484deb44fe555b9538b95c85957e1dd1732ec04f8e2e2ea926089b678
 realizes:
   - oc_003
   - oc_001
@@ -36,7 +36,8 @@ Supports two-stage maturation of `functional_chain` vertical slices (drafted ove
 ## External Interactions
 - Architect or AI agent records a functional chain as a logical draft first, then refines it with physical interactions, verification criteria, and mapped `test_paths`.
 - Developer, AI agent, or CI runner runs or records native automated tests for the chain; the system rolls up verification readiness per `sc_*` and `oc_*` alongside each operational capability's `## Mission Acceptance Checks`.
-- Operator or AI agent runs `status --progress` to inspect topological `pcomp.depends_on` build waves, `code_paths`/`test_paths` presence, and optional `.specloom/progress.yaml` delivery state.
+- Operator or AI agent runs `status --progress` to inspect topological `pcomp.depends_on` build waves, `ready_parallel_pcomps` (unblocked modules with copy-ready `specloom context <id> --format md` commands), `code_paths`/`test_paths` presence, and optional `.specloom/progress.yaml` delivery state.
+- Operator or CI runner optionally passes `--junit <path>` to `status` or `export` to ingest JUnit XML test results and surface real pass/fail/skipped/not_run status per functional chain alongside file presence.
 
 ## Business Rules & Constraints
 - Verification happens inside development through the repository's native test runner; there is no separate post-hoc verification phase or parallel test-script artifact type.
@@ -52,4 +53,5 @@ Supports two-stage maturation of `functional_chain` vertical slices (drafted ove
 - [ ] Each physically refined chain maps directly to native automated test paths and verification criteria checked during development.
 - [ ] `status` and `status --progress` aggregate chain readiness, topological `depends_on` waves, file presence, and optional `.specloom/progress.yaml` state and notes.
 - [ ] Status and export rollups display `"chains with test files"` wording, and `check` emits `missing_test_file` advisories only for `verified` chains.
-- [ ] Operational capabilities fully covered by `external_realizations` suppress `uncovered_operational_capability` and appear as `external_only` in readiness rollups, and `status` surfaces structured `open_decisions` grouped by owner.
+- [ ] Operational capabilities fully covered by `external_realizations` suppress `uncovered_operational_capability` and appear as `external_only` in readiness rollups, and `status` surfaces unresolved `open_decisions` grouped by owner alongside a resolved decision log when `resolution` is present.
+- [ ] Passing optional `--junit <path>` parses JUnit XML test reports without extra dependencies and surfaces pass/fail/skipped/not_run results per functional chain alongside test-file presence.

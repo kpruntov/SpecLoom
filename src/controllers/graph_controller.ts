@@ -1,6 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import {
+  type artifact_type,
   type coverage_gap,
   type dependency_wave,
+  type file_impact_report,
   type impact_report,
   type parsed_artifact,
   type stale_child_entry,
@@ -141,6 +144,188 @@ export function compute_impact(workspace_root: string, target_id: string): impac
     code_paths: [...code_path_set].sort(),
     test_paths: [...test_path_set].sort(),
     optional_code_mentions: [...mention_set].sort(),
+  };
+}
+
+function normalize_repo_path(raw_path: string): string {
+  return raw_path
+    .trim()
+    .replace(/^"(.*)"$/, '$1')
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/\/+$/, '');
+}
+
+function matches_declared_path(changed_file: string, declared_path: string): boolean {
+  const norm_declared = normalize_repo_path(declared_path);
+  if (!norm_declared) return false;
+  return changed_file === norm_declared || changed_file.startsWith(`${norm_declared}/`);
+}
+
+/**
+ * Lists modified, added, or untracked repository paths from git status and an optional base ref diff.
+ */
+export function list_git_changed_files(workspace_root: string, base_ref?: string): string[] {
+  const files = new Set<string>();
+  const run_git = (args: string[]): string =>
+    execFileSync('git', args, {
+      cwd: workspace_root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+  let status_out: string;
+  try {
+    status_out = run_git(['status', '--porcelain']);
+  } catch (err) {
+    throw new Error(
+      `Could not inspect git status in "${workspace_root}": ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  for (const raw_line of status_out.split(/\r?\n/)) {
+    if (raw_line.length < 4) continue;
+    let entry = raw_line.slice(3).trim();
+    if (entry.includes(' -> ')) {
+      entry = entry.split(' -> ').pop()!.trim();
+    }
+    const norm = normalize_repo_path(entry);
+    if (norm) files.add(norm);
+  }
+
+  const ref = base_ref?.trim();
+  if (ref) {
+    let diff_out = '';
+    try {
+      diff_out = run_git(['diff', '--name-only', `${ref}...HEAD`]);
+    } catch {
+      try {
+        diff_out = run_git(['diff', '--name-only', ref]);
+      } catch (err) {
+        throw new Error(
+          `Could not diff against git ref "${ref}": ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+    for (const raw_line of diff_out.split(/\r?\n/)) {
+      const norm = normalize_repo_path(raw_line);
+      if (norm) files.add(norm);
+    }
+  }
+
+  return [...files].sort();
+}
+
+const upstream_contract_order: Partial<Record<artifact_type, number>> = {
+  operational_capability: 0,
+  system_capability: 1,
+  logical_component: 2,
+};
+
+/**
+ * Maps changed repository file paths back to owning physical components, affected functional chains,
+ * recommended test paths, upstream contracts, and unmapped files.
+ */
+export function compute_files_impact(
+  workspace_root: string,
+  raw_files: string[],
+): file_impact_report {
+  const changed_files = [...new Set(raw_files.map(normalize_repo_path).filter(Boolean))].sort();
+  const graph = build_trace_graph(workspace_root);
+  const all_artifacts = Object.values(graph.artifact_by_id).sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
+
+  const unmapped_files = new Set<string>();
+  const owning_pcomps = new Set<string>();
+  const touched_specs = new Set<string>();
+  const affected_fchains = new Set<string>();
+  const optional_code_mentions = new Set<string>();
+
+  for (const file of changed_files) {
+    let matched = false;
+
+    for (const artifact of all_artifacts) {
+      if (normalize_repo_path(artifact.relative_path) === file) {
+        touched_specs.add(artifact.id);
+        if (artifact.type === 'physical_component') owning_pcomps.add(artifact.id);
+        if (artifact.type === 'functional_chain') affected_fchains.add(artifact.id);
+        matched = true;
+      }
+    }
+
+    for (const artifact of all_artifacts) {
+      if (artifact.type === 'physical_component') {
+        if ((graph.code_paths_by_id[artifact.id] ?? []).some((cp) => matches_declared_path(file, cp))) {
+          owning_pcomps.add(artifact.id);
+          matched = true;
+        }
+      }
+      if (artifact.type === 'functional_chain') {
+        if ((graph.test_paths_by_id[artifact.id] ?? []).some((tp) => matches_declared_path(file, tp))) {
+          affected_fchains.add(artifact.id);
+          matched = true;
+        }
+      }
+    }
+
+    for (const [spec_id, mention_paths] of Object.entries(graph.optional_mentions_by_id)) {
+      if (!graph.artifact_by_id[spec_id]) continue;
+      if (mention_paths.some((mp) => normalize_repo_path(mp) === file)) {
+        touched_specs.add(spec_id);
+        optional_code_mentions.add(file);
+        matched = true;
+      }
+    }
+
+    if (!matched) {
+      unmapped_files.add(file);
+    }
+  }
+
+  const upstream_contracts = new Set<string>();
+  const seeds = [...new Set([...owning_pcomps, ...touched_specs, ...affected_fchains])];
+  for (const seed_id of seeds) {
+    const seed_art = graph.artifact_by_id[seed_id];
+    if (seed_art && upstream_contract_order[seed_art.type] !== undefined) {
+      upstream_contracts.add(seed_id);
+    }
+    for (const up_id of collect_transitive(seed_id, graph.parents_of)) {
+      const up_art = graph.artifact_by_id[up_id];
+      if (up_art && upstream_contract_order[up_art.type] !== undefined) {
+        upstream_contracts.add(up_id);
+      }
+    }
+    for (const down_id of collect_transitive(seed_id, graph.children_of)) {
+      const down_art = graph.artifact_by_id[down_id];
+      if (down_art?.type === 'functional_chain') {
+        affected_fchains.add(down_id);
+      }
+    }
+  }
+
+  const recommended_test_paths = new Set<string>();
+  for (const fc_id of affected_fchains) {
+    for (const tp of graph.test_paths_by_id[fc_id] ?? []) {
+      recommended_test_paths.add(tp);
+    }
+  }
+
+  const sorted_upstream = [...upstream_contracts].sort((a, b) => {
+    const order_a = upstream_contract_order[graph.artifact_by_id[a].type] ?? 99;
+    const order_b = upstream_contract_order[graph.artifact_by_id[b].type] ?? 99;
+    return order_a - order_b || a.localeCompare(b);
+  });
+
+  return {
+    changed_files,
+    unmapped_files: [...unmapped_files].sort(),
+    owning_pcomps: [...owning_pcomps].sort(),
+    touched_specs: [...touched_specs].sort(),
+    affected_fchains: [...affected_fchains].sort(),
+    upstream_contracts: sorted_upstream,
+    recommended_test_paths: [...recommended_test_paths].sort(),
+    optional_code_mentions: [...optional_code_mentions].sort(),
   };
 }
 

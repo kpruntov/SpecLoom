@@ -11,8 +11,10 @@ import {
 } from '../controllers/context_controller.js';
 import {
   compute_coverage_gaps,
+  compute_files_impact,
   compute_impact,
   compute_stale_children,
+  list_git_changed_files,
 } from '../controllers/graph_controller.js';
 import {
   collect_open_decisions,
@@ -31,6 +33,7 @@ import { type export_format } from '../domain/types.js';
 import { resolve_package_root } from '../storage/workspace_store.js';
 import {
   format_export_result,
+  format_file_impact_report,
   format_handshake_result,
   format_impact_report,
   format_init_result,
@@ -145,14 +148,17 @@ export function create_cli_program(): Command {
       '--progress',
       'Show topological depends_on build waves, file presence, and .specloom/progress.yaml delivery state',
     )
-    .action((cmd_opts: { decisions?: boolean; progress?: boolean }) => {
+    .option('--junit <path>', 'Ingest a JUnit XML test report to show pass/fail chain results')
+    .action((cmd_opts: { decisions?: boolean; progress?: boolean; junit?: string }) => {
       const workspace_root = get_workspace_root(program);
       const coverage_gaps = compute_coverage_gaps(workspace_root);
       const report = validate_workspace(workspace_root, { coverage_gaps });
-      const rollup = compute_readiness_rollup(workspace_root);
+      const rollup = compute_readiness_rollup(workspace_root, { junit_path: cmd_opts.junit });
       const stale_children = compute_stale_children(workspace_root);
       const open_decisions = collect_open_decisions(workspace_root);
-      const delivery_progress = compute_delivery_progress(workspace_root);
+      const delivery_progress = compute_delivery_progress(workspace_root, {
+        junit_path: cmd_opts.junit,
+      });
       if (is_json_mode(program)) {
         console.log(
           JSON.stringify(
@@ -190,12 +196,42 @@ export function create_cli_program(): Command {
 
   program
     .command('impact')
-    .description('Compute upstream and downstream blast radius for an artifact ID')
-    .argument('<id>', 'Target artifact ID')
-    .action((id: string) => {
-      const impact = compute_impact(get_workspace_root(program), id);
-      console.log(is_json_mode(program) ? JSON.stringify(impact, null, 2) : format_impact_report(impact));
-    });
+    .description('Compute blast radius for an artifact ID or reverse impact from changed files')
+    .argument('[id]', 'Target artifact ID (omit when using --files or --changed)')
+    .option('--files <paths...>', 'Compute reverse impact from changed repository file paths')
+    .option(
+      '--changed [base]',
+      'Compute reverse impact from git changed files (optionally diffed against <base>)',
+    )
+    .action(
+      (
+        id: string | undefined,
+        cmd_opts: { files?: string[]; changed?: boolean | string },
+      ) => {
+        const workspace_root = get_workspace_root(program);
+        const use_changed = cmd_opts.changed !== undefined && cmd_opts.changed !== false;
+        const has_files = Array.isArray(cmd_opts.files) && cmd_opts.files.length > 0;
+        if (use_changed || has_files) {
+          const base_ref = typeof cmd_opts.changed === 'string' ? cmd_opts.changed : undefined;
+          const files = [
+            ...(use_changed ? list_git_changed_files(workspace_root, base_ref) : []),
+            ...(has_files ? cmd_opts.files! : []),
+          ];
+          const file_impact = compute_files_impact(workspace_root, files);
+          console.log(
+            is_json_mode(program)
+              ? JSON.stringify(file_impact, null, 2)
+              : format_file_impact_report(file_impact),
+          );
+          return;
+        }
+        if (!id) {
+          throw new Error('Provide an artifact ID, --files <paths...>, or --changed [base]');
+        }
+        const impact = compute_impact(workspace_root, id);
+        console.log(is_json_mode(program) ? JSON.stringify(impact, null, 2) : format_impact_report(impact));
+      },
+    );
 
   program
     .command('handshake')
@@ -248,12 +284,23 @@ export function create_cli_program(): Command {
     .option('--format <format>', 'Output format: md, html, json, or all', 'md')
     .option('--out <path>', 'Relative output file path (or output directory for --format all)')
     .option('--json-out <path>', 'Relative JSON graph output path (for json or all)')
-    .action((cmd_opts: { format: string; out?: string; jsonOut?: string }) => {
-      const result = export_stakeholder_report(get_workspace_root(program), {
-        format: cmd_opts.format as export_format,
-        out: cmd_opts.out,
-        json_out: cmd_opts.jsonOut,
-      });
+    .option('--split-vendor', 'Write sibling vendor/ assets instead of a single standalone HTML file')
+    .option('--junit <path>', 'Ingest a JUnit XML test report into Markdown, JSON, and HTML exports')
+    .action(
+      (cmd_opts: {
+        format: string;
+        out?: string;
+        jsonOut?: string;
+        splitVendor?: boolean;
+        junit?: string;
+      }) => {
+        const result = export_stakeholder_report(get_workspace_root(program), {
+          format: cmd_opts.format as export_format,
+          out: cmd_opts.out,
+          json_out: cmd_opts.jsonOut,
+          split_vendor: cmd_opts.splitVendor === true,
+          junit_path: cmd_opts.junit,
+        });
       console.log(
         is_json_mode(program) ? JSON.stringify(result, null, 2) : format_export_result(result),
       );

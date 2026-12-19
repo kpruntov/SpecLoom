@@ -3,7 +3,7 @@ id: fchain_006
 type: functional_chain
 title: Onboard Brownfield Slice and Upgrade Workspace Assets
 status: agreed
-agreed_hash: 2e103602506c154ab6add935782133341c9b741687762565baa075ca0cc9f0d9
+agreed_hash: 5a82a73089e841f27daac2bf2b796b022565714e5ef8431888da76fe163844da
 refinement_stage: physical_refined
 realizes:
   - sc_008
@@ -62,7 +62,7 @@ sequenceDiagram
 ```
 
 ## Verification Criteria
-- [ ] `onboard_target_slice` scans only specified directories and scaffolds draft slice files pre-populated with discovered `code_paths` and `test_paths`.
+- [ ] `onboard_target_slice` scans only specified directories, detects `runtime_stack` and `component_role`, and scaffolds draft slice files pre-populated with discovered `code_paths` and `test_paths`.
 - [ ] Onboarding writes zero modifications to existing application source files.
-- [ ] `upgrade_workspace` refreshes `schemas/` and `skills/` without overwriting user artifacts under `.specloom/`.
+- [ ] `upgrade_workspace` refreshes `schemas/`, `.agents/skills/` (and legacy `skills/` when present), `AGENTS.md`, and `.github/agents/specloom.agent.md` without overwriting `.specloom/` artifacts.
 - [ ] Partially modeled brownfield workspaces pass default `validate_workspace` checks with advisory coverage insights only.

@@ -20,14 +20,21 @@ import {
   is_oc_fully_external,
 } from './graph_controller.js';
 import { load_project_overview, parse_all_artifacts } from './validation_controller.js';
-import { build_visualization_graph } from './viz_graph_builder.js';
+import { build_visualization_graph, evaluate_junit_results } from './viz_graph_builder.js';
 
-export { compute_delivery_progress } from './viz_graph_builder.js';
+export {
+  compute_delivery_progress,
+  evaluate_junit_results,
+  parse_junit_xml,
+} from './viz_graph_builder.js';
 
 /**
  * Computes functional chain verification readiness and rolls it up to system and operational capabilities.
  */
-export function compute_readiness_rollup(workspace_root: string): readiness_rollup {
+export function compute_readiness_rollup(
+  workspace_root: string,
+  options?: { junit_path?: string },
+): readiness_rollup {
   const graph = build_trace_graph(workspace_root);
   const all_artifacts = Object.values(graph.artifact_by_id).sort((a, b) =>
     a.id.localeCompare(b.id),
@@ -105,10 +112,25 @@ export function compute_readiness_rollup(workspace_root: string): readiness_roll
     });
   }
 
+  const junit = options?.junit_path
+    ? evaluate_junit_results(
+        workspace_root,
+        options.junit_path,
+        functional_chains.map((fc) => ({ id: fc.id, test_paths: fc.test_paths })),
+      )
+    : undefined;
+  if (junit) {
+    for (const fc of functional_chains) {
+      const jr = junit.by_chain.get(fc.id);
+      if (jr) fc.junit_result = jr;
+    }
+  }
+
   return {
     functional_chains,
     system_capabilities,
     operational_capabilities,
+    ...(junit ? { junit_summary: junit.summary } : {}),
   };
 }
 
@@ -128,6 +150,8 @@ export function collect_open_decisions(workspace_root: string): open_decision_re
         id: decision.id,
         owner: decision.owner,
         text: decision.text,
+        ...(decision.resolution ? { resolution: decision.resolution } : {}),
+        ...(decision.resolved_at ? { resolved_at: decision.resolved_at } : {}),
       });
     }
   }
@@ -270,6 +294,25 @@ function build_stakeholder_markdown(
   }
   lines.push('');
 
+  if (rollup.junit_summary) {
+    const js = rollup.junit_summary;
+    lines.push('### JUnit Test Results');
+    lines.push('');
+    lines.push(
+      `Source: \`${js.file}\` — chains: ${js.passed_chains} passed, ${js.failed_chains} failed, ${js.skipped_chains} skipped, ${js.not_run_chains} not_run (cases: ${js.passed_cases}/${js.total_cases} passed).`,
+    );
+    lines.push('');
+    lines.push('| Functional Chain | Result | Cases |');
+    lines.push('| :--- | :--- | :--- |');
+    for (const fc of rollup.functional_chains) {
+      const jr = fc.junit_result;
+      const status_label = jr ? `\`${jr.status}\`` : '`not_run`';
+      const cases_label = jr ? `${jr.passed}/${jr.total}` : '0/0';
+      lines.push(`| \`${fc.id}\` — ${fc.title} | ${status_label} | ${cases_label} |`);
+    }
+    lines.push('');
+  }
+
   lines.push(...render_phase_section('1. Operational Capabilities', by_type('operational_capability')));
   lines.push(...render_phase_section('2. System Capabilities', by_type('system_capability')));
   lines.push(...render_phase_section('3. Logical Architecture', by_type('logical_component')));
@@ -293,7 +336,7 @@ export function export_stakeholder_report(
     throw new Error(`Invalid export format "${format}". Expected md, html, json, or all`);
   }
 
-  const rollup = compute_readiness_rollup(workspace_root);
+  const rollup = compute_readiness_rollup(workspace_root, { junit_path: normalized.junit_path });
   const paths = resolve_export_paths(workspace_root, format, normalized.out, normalized.json_out);
 
   let markdown: string | undefined;
@@ -311,10 +354,12 @@ export function export_stakeholder_report(
     };
   }
 
-  const graph = build_visualization_graph(workspace_root);
+  const graph = build_visualization_graph(workspace_root, { junit_path: normalized.junit_path });
   let html_path: string | undefined;
   let json_path: string | undefined;
   let vendor_path: string | undefined;
+  let standalone: boolean | undefined;
+  const split_vendor = normalized.split_vendor === true;
 
   if (format === 'html' || format === 'all') {
     const specviz_dir = join(resolve_package_root(), 'assets', 'specviz');
@@ -322,20 +367,49 @@ export function export_stakeholder_report(
     if (!existsSync(template_path)) {
       throw new Error(`Bundled visualization template missing at ${template_path}`);
     }
+    const vendor_src = join(specviz_dir, 'vendor');
+    const escape_inline_script = (code: string) => code.replace(/<\/(script)/gi, '<\\/$1');
+    let inline_vendor_block = '';
+
+    if (split_vendor) {
+      standalone = false;
+      const vendor_dst = join(dirname(paths.html_path), 'vendor');
+      if (existsSync(vendor_src)) {
+        mkdirSync(dirname(vendor_dst), { recursive: true });
+        cpSync(vendor_src, vendor_dst, { recursive: true });
+        vendor_path = vendor_dst;
+      }
+    } else {
+      const marked_path = join(vendor_src, 'marked.umd.js');
+      const mermaid_path = join(vendor_src, 'mermaid.min.js');
+      if (!existsSync(marked_path) || !existsSync(mermaid_path)) {
+        throw new Error(`Bundled visualization vendor assets missing in ${vendor_src}`);
+      }
+      const marked_js = escape_inline_script(readFileSync(marked_path, 'utf8'));
+      const mermaid_js = escape_inline_script(readFileSync(mermaid_path, 'utf8'));
+      const marked_license = existsSync(join(vendor_src, 'LICENSE-marked'))
+        ? readFileSync(join(vendor_src, 'LICENSE-marked'), 'utf8').trim()
+        : 'marked (MIT License)';
+      const mermaid_license = existsSync(join(vendor_src, 'LICENSE-mermaid'))
+        ? readFileSync(join(vendor_src, 'LICENSE-mermaid'), 'utf8').trim()
+        : 'mermaid (MIT License)';
+      const license_comment = `<!--\nBundled third-party libraries (lazily loaded from inline text/plain blocks):\n\n--- marked ---\n${marked_license.replace(/-->/g, '-- >')}\n\n--- mermaid ---\n${mermaid_license.replace(/-->/g, '-- >')}\n-->`;
+      inline_vendor_block = [
+        license_comment,
+        `<script type="text/plain" id="vendor-marked">${marked_js}</script>`,
+        `<script type="text/plain" id="vendor-mermaid">${mermaid_js}</script>`,
+      ].join('\n');
+      standalone = true;
+    }
+
     const template = readFileSync(template_path, 'utf8');
     // Escape "<" so embedded specification text can never close the script element
     const payload = JSON.stringify(graph).replace(/</g, '\\u003c');
-    const html = template.replace('__GRAPH_JSON__', () => payload);
+    const html = template
+      .replace('<!-- __INLINE_VENDOR__ -->', () => inline_vendor_block)
+      .replace('__GRAPH_JSON__', () => payload);
     write_spec_file(paths.html_path, html);
     html_path = paths.html_path;
-
-    const vendor_src = join(specviz_dir, 'vendor');
-    const vendor_dst = join(dirname(paths.html_path), 'vendor');
-    if (existsSync(vendor_src)) {
-      mkdirSync(dirname(vendor_dst), { recursive: true });
-      cpSync(vendor_src, vendor_dst, { recursive: true });
-      vendor_path = vendor_dst;
-    }
   }
 
   if (format === 'json' || format === 'all') {
@@ -356,6 +430,7 @@ export function export_stakeholder_report(
     html_path,
     json_path,
     vendor_path,
+    standalone,
     markdown,
     rollup,
     stats: graph.stats,

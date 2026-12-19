@@ -49,6 +49,9 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
       'name: specloom_operational_capabilities',
     );
     expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toContain('<!-- specloom:start -->');
+    expect(readFileSync(join(root, '.github/agents/specloom.agent.md'), 'utf8')).toContain(
+      'name: SpecLoom',
+    );
 
     const gaps = compute_coverage_gaps(root);
     expect(gaps.some((g) => g.code === 'unrefined_functional_chain')).toBe(true);
@@ -79,12 +82,14 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
       '# Custom Header\nKeep this custom note.\n\n<!-- specloom:start -->\nold block\n<!-- specloom:end -->\n\nKeep footer.\n',
       'utf8',
     );
+    writeFileSync(join(root, '.github/agents/specloom.agent.md'), 'outdated agent', 'utf8');
 
     const upgraded = upgrade_workspace(root);
     expect(upgraded.updated_files).toContain('schemas/operational_capability.schema.json');
     expect(upgraded.updated_files).toContain('.agents/skills/specloom_operational_capabilities/SKILL.md');
     expect(upgraded.updated_files).toContain('skills/operational_capabilities/SKILL.md');
     expect(upgraded.updated_files).toContain('AGENTS.md');
+    expect(upgraded.updated_files).toContain('.github/agents/specloom.agent.md');
     expect(readFileSync(join(root, 'schemas/operational_capability.schema.json'), 'utf8')).toContain(
       '"operational_capability"',
     );
@@ -98,7 +103,37 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
     expect(updated_agents).toContain('Keep this custom note.');
     expect(updated_agents).toContain('Keep footer.');
     expect(updated_agents).toContain('specloom status --progress');
+    expect(updated_agents).toContain('specloom impact --changed');
     expect(updated_agents).not.toContain('old block');
+    const updated_github_agent = readFileSync(join(root, '.github/agents/specloom.agent.md'), 'utf8');
+    expect(updated_github_agent).toContain('name: SpecLoom');
+    expect(updated_github_agent).toContain('specloom impact --changed');
     expect(readFileSync(user_oc_path, 'utf8')).toBe(user_oc_before);
+  });
+
+  it('detects runtime_stack from manifests and infers component_role from path conventions', () => {
+    const root = make_temp_dir();
+    mkdirSync(join(root, 'src/storage'), { recursive: true });
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        devDependencies: { typescript: '^5.8.0', vitest: '^5.0.0' },
+      }),
+      'utf8',
+    );
+    writeFileSync(join(root, 'src/storage/repo.ts'), 'export class Repo {}\n', 'utf8');
+
+    const result = onboard_target_slice(root, ['src/storage'], 'User Repo');
+    expect(result.detected_runtime_stack).toEqual(['nodejs', 'typescript', 'vitest']);
+    expect(result.inferred_role).toBe('storage');
+
+    const pcomp_text = readFileSync(join(root, result.created_files[3]), 'utf8');
+    expect(pcomp_text).toContain('component_role: storage');
+    expect(pcomp_text).toContain('runtime_stack:');
+    expect(pcomp_text).toContain('  - vitest');
+
+    const report = validate_workspace(root);
+    expect(report.errors).toEqual([]);
   });
 });

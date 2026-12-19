@@ -3,7 +3,7 @@ id: pcomp_008
 type: physical_component
 title: Brownfield Slice Controller
 status: agreed
-agreed_hash: ee26fe9873412f7078f7ba7862b8923a3bf3fd7cbd11b2fb0b403edf6ccc87a0
+agreed_hash: 50e4125adf07092724487d7e3d3be982747344ed12e921f14f6737ed73640958
 pcomp_type: behavioral
 component_role: controller
 realizes:
@@ -28,7 +28,7 @@ tags:
 Scans user-specified source and test directories in existing repositories and scaffolds draft specification slices for incremental human review.
 
 ## Concrete Interfaces & Contracts
-Exposes `onboard_target_slice(target_paths, slice_name)` returning created draft file paths and discovered module/test summaries.
+Exposes `onboard_target_slice(target_paths, slice_name)` returning created draft file paths, discovered module/test summaries, `detected_runtime_stack` (from manifests/extensions), and path-inferred `inferred_role`.
 
 ## Key Technical Decisions
 Avoids heavy AST reverse-engineering or whole-repo scans. Uses lightweight file-tree and export heuristics to seed draft templates pre-populated with discovered `code_paths` and `test_paths`.

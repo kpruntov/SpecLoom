@@ -244,15 +244,21 @@ function strip_fenced_blocks(body: string): string {
   return body.replace(/```[\s\S]*?```/g, '');
 }
 
+export const CONTEXT_BUDGET_WARN_TOKENS = 8000;
+
 /**
- * Runs non-blocking STE sentence length (<=25 words), checklist count (3-5), and `.specloom/terms.yaml` lint checks.
+ * Runs non-blocking STE sentence length (<=25 words), checklist count (3-5),
+ * `.specloom/terms.yaml` lint checks, and context-pack token budget checks.
  */
 export function lint_workspace(
   workspace_root: string,
   parsed_artifacts?: parsed_artifact[],
+  options: { context_budget_tokens?: number } = {},
 ): validation_advisory[] {
   const artifacts = parsed_artifacts ?? parse_all_artifacts(workspace_root);
   const warnings: validation_advisory[] = [];
+  const budget_threshold = options.context_budget_tokens ?? CONTEXT_BUDGET_WARN_TOKENS;
+  const art_by_id = new Map(artifacts.filter((a) => !a.parse_error).map((a) => [a.id, a]));
 
   const terms_path = join(workspace_root, '.specloom', 'terms.yaml');
   let banned_terms: string[] = [];
@@ -348,6 +354,32 @@ export function lint_workspace(
           artifact_id: artifact.id,
           code: 'lint_preferred_term',
           message: `Uses "${discouraged}" (prefer "${preferred}" per .specloom/terms.yaml)`,
+        });
+      }
+    }
+
+    if (artifact.type === 'physical_component' || artifact.type === 'functional_chain') {
+      const slice_ids = new Set<string>([artifact.id]);
+      for (const rel_id of [
+        ...(artifact.frontmatter.logical_components ?? []),
+        ...(artifact.frontmatter.physical_components ?? []),
+        ...(artifact.type === 'physical_component' ? (artifact.frontmatter.depends_on ?? []) : []),
+        ...(artifact.frontmatter.realizes ?? []),
+      ]) {
+        if (art_by_id.has(rel_id)) slice_ids.add(rel_id);
+      }
+      let total_chars = 0;
+      for (const sid of slice_ids) {
+        const s_art = art_by_id.get(sid);
+        if (s_art) total_chars += s_art.title.length + s_art.body.length + 120;
+      }
+      const estimated_tokens = Math.ceil(total_chars / 4);
+      if (estimated_tokens > budget_threshold) {
+        warnings.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'context_budget_exceeded',
+          message: `Estimated slice context pack is ~${estimated_tokens} tokens (recommended max ${budget_threshold})`,
         });
       }
     }
@@ -504,16 +536,45 @@ function to_prefixed_skill_content(skill_dir: string, content: string): string {
   );
 }
 
+const github_agent_rel_path = '.github/agents/specloom.agent.md';
+
 function build_agents_md_block(): string {
   return `${agents_start_marker}
 ## SpecLoom Specification & Delivery Workflow
 - **Source of truth:** Arcadia specs live in \`.specloom/\` (\`01_operational_capabilities\` .. \`05_functional_chains\`), with optional \`.specloom/overview.md\` and \`.specloom/progress.yaml\`.
-- **Inspect first:** Run \`specloom status --progress\` for topological build waves and load minimal slice context with \`specloom context <id> --format md\`.
-- **Validate changes:** Run \`specloom check\` before finishing any code or spec task.
+- **Inspect & slice first:** Run \`specloom status --progress\` for topological build waves and parallel-ready modules, then load minimal slice context with \`specloom context <id> --format md\` (check reported \`~N tokens\`).
+- **Reverse code-to-spec impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`) before editing or merging to inspect affected specs.
+- **Validate & verify:** Run \`specloom check\` before finishing any code or spec task (and \`specloom check --lint\` for STE prose and \`>8000\`-token slice budget advisories). Pass \`--junit <path>\` to \`status\` or \`export\` when JUnit XML results exist.
 - **Human handshakes:** Never run \`specloom handshake\` without explicit human confirmation.
-- **Progress tracking:** Update \`.specloom/progress.yaml\` directly for modules (\`pcomp_*\`: \`not_started | in_progress | implemented\`) and automated chain tests (\`fchain_*\`: \`not_started | in_progress | verified\`).
-- **Native skills:** Use \`.agents/skills/specloom_*/SKILL.md\` when authoring phase artifacts or coordinating parallel workers.
+- **Decisions & progress:** Record settled \`open_decisions\` with \`resolution\` (and optional \`resolved_at\`) instead of deleting them. Update \`.specloom/progress.yaml\` directly for modules (\`pcomp_*\`: \`not_started | in_progress | implemented\`) and automated chain tests (\`fchain_*\`: \`not_started | in_progress | verified\`).
+- **Native skills & Copilot agent:** Use \`.agents/skills/specloom_*/SKILL.md\` when authoring phase artifacts or coordinating parallel workers. VS Code / GitHub Copilot can also select \`.github/agents/specloom.agent.md\`.
 ${agents_end_marker}`;
+}
+
+function build_github_agent_md(): string {
+  return `---
+name: SpecLoom
+description: Specification-driven architect and delivery assistant following SpecLoom Arcadia specs, human handshakes, and minimal context packs.
+---
+
+Follow \`AGENTS.md\` at the repository root as the primary workflow guide for SpecLoom.
+
+## Core Rules
+- **Inspect & slice first:** Run \`specloom status --progress\` for build waves and parallel-ready modules, then load slice context with \`specloom context <id> --format md\` (watch reported \`~N tokens\`).
+- **Reverse impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`) to see which specs changed code affects.
+- **Validate & verify:** Run \`specloom check\` before finishing tasks, \`specloom check --lint\` for STE prose and \`>8000\`-token budget advisories, and pass \`--junit <path>\` to \`status\` or \`export\` when JUnit XML results exist.
+- **Human handshakes:** Never run \`specloom handshake\` without explicit human confirmation.
+- **Decisions & progress:** Keep settled \`open_decisions\` by adding \`resolution\` (and optional \`resolved_at\`). Update \`.specloom/progress.yaml\` directly for \`pcomp_*\` and \`fchain_*\` status.
+
+## Phase Skills
+Load the matching skill before authoring or coordinating artifacts:
+- \`.agents/skills/specloom_operational_capabilities/SKILL.md\`
+- \`.agents/skills/specloom_system_capabilities/SKILL.md\`
+- \`.agents/skills/specloom_logical_architecture/SKILL.md\`
+- \`.agents/skills/specloom_physical_architecture/SKILL.md\`
+- \`.agents/skills/specloom_functional_chains/SKILL.md\`
+- \`.agents/skills/specloom_orchestrator/SKILL.md\`
+`;
 }
 
 function upsert_agents_md(
@@ -550,7 +611,7 @@ function upsert_agents_md(
 }
 
 /**
- * Initializes `.specloom/` phase folders, project overview, bundled schemas, native IDE skills, and `AGENTS.md` idempotently.
+ * Initializes `.specloom/` phase folders, project overview, bundled schemas, native IDE skills, `AGENTS.md`, and `.github/agents/specloom.agent.md` idempotently.
  */
 export function init_workspace(workspace_root: string): init_result {
   const specloom_dir = join(workspace_root, '.specloom');
@@ -610,6 +671,14 @@ export function init_workspace(workspace_root: string): init_result {
     copied_files.push('AGENTS.md');
   }
 
+  const github_agent_abs = join(workspace_root, github_agent_rel_path);
+  if (existsSync(github_agent_abs)) {
+    skipped_files.push(github_agent_rel_path);
+  } else {
+    write_spec_file(github_agent_abs, build_github_agent_md());
+    copied_files.push(github_agent_rel_path);
+  }
+
   return {
     workspace_root,
     created_dirs,
@@ -619,7 +688,7 @@ export function init_workspace(workspace_root: string): init_result {
 }
 
 /**
- * Refreshes bundled schemas, native `.agents/skills/`, and `AGENTS.md` SpecLoom guidance without touching `.specloom/` specs.
+ * Refreshes bundled schemas, native `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` specs.
  */
 export function upgrade_workspace(workspace_root: string): upgrade_result {
   const package_root = resolve_package_root();
@@ -657,6 +726,9 @@ export function upgrade_workspace(workspace_root: string): upgrade_result {
   if (agents_outcome !== 'skipped') {
     updated_files.push('AGENTS.md');
   }
+
+  write_spec_file(join(workspace_root, github_agent_rel_path), build_github_agent_md());
+  updated_files.push(github_agent_rel_path);
 
   return {
     workspace_root,
@@ -774,6 +846,9 @@ export function validate_workspace(
       }
       for (const actor of artifact.frontmatter.system_actors ?? []) {
         known_actors.add(actor);
+      }
+      for (const ext of artifact.frontmatter.external_systems ?? []) {
+        known_actors.add(ext);
       }
     }
 

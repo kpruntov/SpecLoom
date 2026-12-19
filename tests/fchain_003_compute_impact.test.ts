@@ -1,9 +1,15 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { compute_impact } from '../src/controllers/graph_controller.js';
+import {
+  compute_files_impact,
+  compute_impact,
+  list_git_changed_files,
+} from '../src/controllers/graph_controller.js';
 import { init_workspace } from '../src/controllers/validation_controller.js';
+import { format_file_impact_report } from '../src/interfaces/formatters.js';
 import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
 
 const temp_dirs: string[] = [];
@@ -95,5 +101,48 @@ Risks.
     }
     expect(calls[0].text).toBe(calls[1].text);
     expect(calls[1].text).toBe(calls[2].text);
+  });
+
+  it('computes reverse changed-file impact and detects git working-tree modifications', () => {
+    const repo_root = resolve(process.cwd());
+    const report = compute_files_impact(repo_root, [
+      './src/controllers/graph_controller.ts',
+      'README.md',
+    ]);
+
+    expect(report.owning_pcomps).toEqual(['pcomp_005']);
+    expect(report.affected_fchains).toContain('fchain_003');
+    expect(report.recommended_test_paths).toContain('tests/fchain_003_compute_impact.test.ts');
+    expect(report.upstream_contracts).toContain('oc_002');
+    expect(report.upstream_contracts).toContain('sc_003');
+    expect(report.upstream_contracts).toContain('lcomp_004');
+    expect(report.unmapped_files).toEqual(['README.md']);
+
+    const formatted = format_file_impact_report(report);
+    expect(formatted).toContain('Owning pcomps: pcomp_005');
+    expect(formatted).toContain('Unmapped files: README.md');
+
+    const mcp_res = execute_mcp_tool('specloom_impact', {
+      dir: repo_root,
+      files: ['src/controllers/graph_controller.ts'],
+    });
+    expect(mcp_res.is_error).toBe(false);
+    expect(JSON.parse(mcp_res.text).owning_pcomps).toEqual(['pcomp_005']);
+
+    // Verify list_git_changed_files inside an isolated temp git repository
+    const git_root = make_temp_dir();
+    execFileSync('git', ['init'], { cwd: git_root, stdio: 'ignore' });
+    writeFileSync(join(git_root, 'tracked.ts'), 'export const a = 1;\n', 'utf8');
+    execFileSync('git', ['add', 'tracked.ts'], { cwd: git_root, stdio: 'ignore' });
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-m', 'init'],
+      { cwd: git_root, stdio: 'ignore' },
+    );
+    writeFileSync(join(git_root, 'tracked.ts'), 'export const a = 2;\n', 'utf8');
+    writeFileSync(join(git_root, 'untracked.ts'), 'export const b = 3;\n', 'utf8');
+
+    const changed = list_git_changed_files(git_root);
+    expect(changed).toEqual(['tracked.ts', 'untracked.ts']);
   });
 });

@@ -12,6 +12,7 @@ import {
   compute_delivery_progress,
   compute_readiness_rollup,
   export_stakeholder_report,
+  parse_junit_xml,
 } from '../src/controllers/report_controller.js';
 import {
   handshake_artifacts,
@@ -19,7 +20,10 @@ import {
   validate_workspace,
 } from '../src/controllers/validation_controller.js';
 import { build_visualization_graph } from '../src/controllers/viz_graph_builder.js';
-import { format_status_summary } from '../src/interfaces/formatters.js';
+import {
+  format_delivery_progress,
+  format_status_summary,
+} from '../src/interfaces/formatters.js';
 import { execute_mcp_tool } from '../src/interfaces/mcp_server.js';
 
 const temp_dirs: string[] = [];
@@ -354,18 +358,41 @@ Purpose.
     cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
     cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
 
-    // HTML export writes page + sibling offline vendor assets
+    // HTML export defaults to a single standalone offline file (no sibling vendor/ folder)
     const html_res = export_stakeholder_report(temp_ws, { format: 'html' });
     expect(html_res.format).toBe('html');
+    expect(html_res.standalone).toBe(true);
+    expect(html_res.vendor_path).toBeUndefined();
     expect(html_res.html_path).toBe(join(temp_ws, 'docs', 'specloom_overview.html'));
     expect(existsSync(html_res.html_path!)).toBe(true);
+    expect(existsSync(join(temp_ws, 'docs', 'vendor'))).toBe(false);
     const html_text = readFileSync(html_res.html_path!, 'utf8');
     expect(html_text).not.toContain('__GRAPH_JSON__');
+    expect(html_text).not.toContain('__INLINE_VENDOR__');
     expect(html_text).toContain('specloom export --format html');
-    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'marked.umd.js'))).toBe(true);
-    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'mermaid.min.js'))).toBe(true);
-    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'LICENSE-marked'))).toBe(true);
-    expect(existsSync(join(temp_ws, 'docs', 'vendor', 'LICENSE-mermaid'))).toBe(true);
+    expect(html_text).toContain('id="vendor-marked"');
+    expect(html_text).toContain('id="vendor-mermaid"');
+    expect(html_text).toContain('Bundled third-party libraries');
+    expect(html_text).toContain('arch-chain-select');
+    expect(html_text).toContain('parse_chain_sequence_steps');
+    expect(html_text).toContain('all_external_systems');
+    expect(html_text).toContain('derive_ext_system_edges');
+
+    // split_vendor opt-out writes sibling vendor/ assets instead of inlining
+    const split_res = export_stakeholder_report(temp_ws, {
+      format: 'html',
+      split_vendor: true,
+      out: 'split_out/overview.html',
+    });
+    expect(split_res.standalone).toBe(false);
+    expect(split_res.vendor_path).toBe(join(temp_ws, 'split_out', 'vendor'));
+    expect(existsSync(join(temp_ws, 'split_out', 'vendor', 'marked.umd.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'split_out', 'vendor', 'mermaid.min.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'split_out', 'vendor', 'LICENSE-marked'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'split_out', 'vendor', 'LICENSE-mermaid'))).toBe(true);
+    const split_html = readFileSync(split_res.html_path!, 'utf8');
+    expect(split_html).not.toContain('id="vendor-mermaid"');
+    expect(split_html).not.toContain('__INLINE_VENDOR__');
 
     // JSON export omits raw body fields
     const json_res = export_stakeholder_report(temp_ws, { format: 'json' });
@@ -377,23 +404,44 @@ Purpose.
     expect(json_obj.nodes).toHaveLength(37);
     expect(json_obj.nodes.every((n) => n.body === undefined)).toBe(true);
 
-    // "all" format with directory --out writes md, html, vendor, and json in one folder
+    // "all" format with directory --out defaults to standalone HTML (no vendor/)
     const all_res = export_stakeholder_report(temp_ws, { format: 'all', out: 'out_dir' });
     expect(all_res.format).toBe('all');
+    expect(all_res.standalone).toBe(true);
     expect(existsSync(join(temp_ws, 'out_dir', 'specloom_report.md'))).toBe(true);
     expect(existsSync(join(temp_ws, 'out_dir', 'specloom_overview.html'))).toBe(true);
     expect(existsSync(join(temp_ws, 'out_dir', 'specloom_graph.json'))).toBe(true);
-    expect(existsSync(join(temp_ws, 'out_dir', 'vendor', 'mermaid.min.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'out_dir', 'vendor'))).toBe(false);
 
-    // MCP specloom_export handles html format and rejects invalid formats
+    // "all" with split_vendor: true writes sibling vendor/
+    const all_split_res = export_stakeholder_report(temp_ws, {
+      format: 'all',
+      out: 'out_dir_split',
+      split_vendor: true,
+    });
+    expect(all_split_res.standalone).toBe(false);
+    expect(existsSync(join(temp_ws, 'out_dir_split', 'vendor', 'mermaid.min.js'))).toBe(true);
+
+    // MCP specloom_export defaults to standalone and supports split_vendor
     const mcp_html = execute_mcp_tool('specloom_export', {
       dir: temp_ws,
       format: 'html',
       out: 'mcp_out/overview.html',
     });
     expect(mcp_html.is_error).toBe(false);
+    expect(JSON.parse(mcp_html.text).standalone).toBe(true);
     expect(existsSync(join(temp_ws, 'mcp_out', 'overview.html'))).toBe(true);
-    expect(existsSync(join(temp_ws, 'mcp_out', 'vendor', 'marked.umd.js'))).toBe(true);
+    expect(existsSync(join(temp_ws, 'mcp_out', 'vendor'))).toBe(false);
+
+    const mcp_split = execute_mcp_tool('specloom_export', {
+      dir: temp_ws,
+      format: 'html',
+      out: 'mcp_split/overview.html',
+      split_vendor: true,
+    });
+    expect(mcp_split.is_error).toBe(false);
+    expect(JSON.parse(mcp_split.text).standalone).toBe(false);
+    expect(existsSync(join(temp_ws, 'mcp_split', 'vendor', 'marked.umd.js'))).toBe(true);
 
     const mcp_bad = execute_mcp_tool('specloom_export', { dir: temp_ws, format: 'pdf' });
     expect(mcp_bad.is_error).toBe(true);
@@ -690,5 +738,339 @@ fchain_001:
     const md = readFileSync(exported_md.out_path, 'utf8');
     expect(md).toContain('# SpecLoom — Specification & Acceptance Report');
     expect(md).toContain('## What It Is');
+  });
+
+  it('validates optional external_systems on sc_* and surfaces them in viz graph and BCE checks', () => {
+    const root = make_temp_dir();
+    init_workspace(root);
+
+    writeFileSync(
+      join(root, '.specloom/01_operational_capabilities/oc_001_billing.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: Collect Payments
+status: draft
+agreed_hash: null
+operational_actors:
+  - customer
+operational_activities:
+  - submit_payment
+---
+
+## Mission & Context
+Collect customer payments safely.
+
+## Operational Outcome
+Payments are settled reliably.
+
+## Operational Scenarios
+1. Customer pays via external payment gateway.
+
+## Mission Acceptance Checks
+- [ ] Payment is captured cleanly.
+- [ ] Declined payment returns clear feedback.
+- [ ] Audit record persists.
+
+## Operational Constraints & Risks
+External gateway availability.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/02_system_capabilities/sc_001_charge.md'),
+      `---
+id: sc_001
+type: system_capability
+title: Charge Payment Method
+status: draft
+agreed_hash: null
+realizes:
+  - oc_001
+system_actors:
+  - customer
+external_systems:
+  - stripe_api
+system_functions:
+  - charge_card
+---
+
+## System Purpose & Boundary
+Processes card charges through Stripe.
+
+## External Interactions
+- Customer submits charge request; system calls external stripe_api.
+
+## Business Rules & Constraints
+- Never store raw card numbers.
+
+## System Acceptance Criteria
+- [ ] Valid charge succeeds via stripe_api.
+- [ ] Declined charge returns safe error.
+- [ ] Idempotency key prevents duplicate charges.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_001_gateway.md'),
+      `---
+id: lcomp_001
+type: logical_component
+title: Payment Gateway
+status: draft
+agreed_hash: null
+component_role: interface
+realizes:
+  - sc_001
+logical_functions:
+  - charge_card
+logical_interfaces:
+  - payment_api
+---
+
+## Logical Responsibility & Boundary
+Exposes payment interface to customers and external stripe_api.
+
+## Allocated Logical Functions
+Routes payment charge requests.
+
+## Logical Exchanges & Domain Concepts
+Exchanges payment request and charge result.
+
+## Design Rationale & Cohesion
+Keeps external boundary isolated.
+`,
+      'utf8',
+    );
+
+    writeFileSync(
+      join(root, '.specloom/05_functional_chains/fchain_001_pay.md'),
+      `---
+id: fchain_001
+type: functional_chain
+title: Pay Order Flow
+status: draft
+agreed_hash: null
+refinement_stage: logical_draft
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+---
+
+## Flow Objective & Trigger
+Customer pays for an order.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    participant customer
+    participant lcomp_001
+    participant stripe_api
+    customer->>lcomp_001: charge_card
+    lcomp_001->>stripe_api: create_charge
+    stripe_api-->>lcomp_001: charge_result
+    lcomp_001-->>customer: payment_status
+\`\`\`
+
+## Verification Criteria
+- [ ] Valid charge reaches stripe_api.
+- [ ] Declined charge returns error.
+- [ ] Duplicate charge is prevented.
+`,
+      'utf8',
+    );
+
+    const report = validate_workspace(root);
+    expect(report.errors).toEqual([]);
+
+    const graph = build_visualization_graph(root);
+    const sc_node = graph.nodes.find((n) => n.id === 'sc_001')!;
+    expect(sc_node.externalSystems).toEqual(['stripe_api']);
+    expect(sc_node.facets.find((f) => f.label === 'External systems')?.items).toEqual([
+      'stripe_api',
+    ]);
+  });
+
+  it('ingests optional JUnit XML test results into status, rollup, Markdown, JSON, and standalone HTML exports', () => {
+    const repo_root = resolve(process.cwd());
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    cpSync(join(repo_root, 'schemas'), join(temp_ws, 'schemas'), { recursive: true });
+    cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
+    cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
+
+    const junit_xml = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="4" failures="1">
+  <testsuite name="tests/fchain_005_rollup_and_export.test.ts" tests="2" failures="0">
+    <testcase classname="fchain_005" name="exports standalone HTML" />
+    <testcase classname="fchain_005" name="rolls up readiness"></testcase>
+  </testsuite>
+  <testsuite name="tests/fchain_001_init_and_validate.test.ts" tests="2" failures="1">
+    <testcase classname="fchain_001" name="validates schemas" />
+    <testcase classname="fchain_001" name="rejects broken ref"><failure message="boom">stack</failure></testcase>
+  </testsuite>
+</testsuites>
+`;
+    const suites = parse_junit_xml(junit_xml);
+    expect(suites).toHaveLength(2);
+    expect(suites[0].cases).toHaveLength(2);
+    expect(suites[1].cases.filter((c) => c.status === 'failed')).toHaveLength(1);
+
+    const junit_file = join(temp_ws, 'junit.xml');
+    writeFileSync(junit_file, junit_xml, 'utf8');
+
+    const rollup = compute_readiness_rollup(temp_ws, { junit_path: 'junit.xml' });
+    expect(rollup.junit_summary).toBeDefined();
+    expect(rollup.junit_summary!.passed_chains).toBe(1);
+    expect(rollup.junit_summary!.failed_chains).toBe(1);
+    expect(rollup.junit_summary!.not_run_chains).toBe(4);
+    expect(rollup.junit_summary!.passed_cases).toBe(3);
+    expect(rollup.junit_summary!.failed_cases).toBe(1);
+
+    const fc5 = rollup.functional_chains.find((c) => c.id === 'fchain_005')!;
+    const fc1 = rollup.functional_chains.find((c) => c.id === 'fchain_001')!;
+    expect(fc5.junit_result?.status).toBe('passed');
+    expect(fc1.junit_result?.status).toBe('failed');
+
+    const report = validate_workspace(temp_ws);
+    const delivery_progress = compute_delivery_progress(temp_ws, { junit_path: 'junit.xml' });
+    const status_text = format_status_summary(report, rollup, [], [], { delivery_progress });
+    expect(status_text).toContain('Test Results (JUnit: junit.xml):');
+    expect(status_text).toContain('fchain_001: failed (1/2 passed)');
+    expect(status_text).toContain('fchain_005: passed (2/2 passed)');
+
+    const mcp_status = execute_mcp_tool('specloom_status', {
+      dir: temp_ws,
+      junit_path: 'junit.xml',
+    });
+    expect(mcp_status.is_error).toBe(false);
+    expect(JSON.parse(mcp_status.text).rollup.junit_summary.failed_chains).toBe(1);
+
+    const exported = export_stakeholder_report(temp_ws, {
+      format: 'all',
+      out: 'junit_out',
+      junit_path: 'junit.xml',
+    });
+    const md = readFileSync(join(temp_ws, 'junit_out', 'specloom_report.md'), 'utf8');
+    expect(md).toContain('### JUnit Test Results');
+    expect(md).toContain('`failed` | 1/2');
+    expect(md).toContain('`passed` | 2/2');
+
+    const graph_json = JSON.parse(
+      readFileSync(join(temp_ws, 'junit_out', 'specloom_graph.json'), 'utf8'),
+    ) as { junitSummary?: { failed_chains: number } };
+    expect(graph_json.junitSummary?.failed_chains).toBe(1);
+
+    const html = readFileSync(exported.html_path!, 'utf8');
+    expect(html).toContain('"junitSummary"');
+    expect(html).toContain('JUnit Tests');
+    expect(html).toContain('junit: ');
+  });
+
+  it('surfaces ready_parallel_pcomps and lightweight resolved decision log across status, graph, and HTML', () => {
+    const repo_root = resolve(process.cwd());
+    const temp_ws = make_temp_dir();
+    cpSync(join(repo_root, '.specloom'), join(temp_ws, '.specloom'), { recursive: true });
+    cpSync(join(repo_root, 'schemas'), join(temp_ws, 'schemas'), { recursive: true });
+    cpSync(join(repo_root, 'src'), join(temp_ws, 'src'), { recursive: true });
+    cpSync(join(repo_root, 'tests'), join(temp_ws, 'tests'), { recursive: true });
+
+    // Only pcomp_003 (Wave 0) is implemented; pcomp_004 (Wave 1) is unblocked not_started
+    writeFileSync(
+      join(temp_ws, '.specloom', 'progress.yaml'),
+      `pcomp_003:
+  state: implemented
+pcomp_004:
+  state: not_started
+`,
+      'utf8',
+    );
+    const dp = compute_delivery_progress(temp_ws);
+    expect(dp.ready_parallel_pcomps).toEqual(['pcomp_004']);
+    const progress_text = format_delivery_progress(dp);
+    expect(progress_text).toContain('Ready to Build in Parallel (1 unblocked):');
+    expect(progress_text).toContain('specloom context pcomp_004 --format md');
+
+    // Add one resolved decision and one unresolved decision on a fresh workspace
+    const dec_ws = make_temp_dir();
+    init_workspace(dec_ws);
+    writeFileSync(
+      join(dec_ws, '.specloom/01_operational_capabilities/oc_001_dec.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: Decisions Mission
+status: draft
+agreed_hash: null
+operational_actors:
+  - owner
+operational_activities:
+  - decide
+open_decisions:
+  - id: auth_mode
+    owner: security_team
+    text: Choose session cookies vs bearer tokens.
+    resolution: Use short-lived bearer tokens.
+    resolved_at: "2026-12-19"
+  - id: retry_policy
+    owner: platform_team
+    text: Confirm retry backoff window.
+---
+
+## Mission & Context
+Context.
+
+## Operational Outcome
+Outcome.
+
+## Operational Scenarios
+1. Team tracks open and resolved decisions.
+
+## Mission Acceptance Checks
+- [ ] Decision A logged.
+- [ ] Decision B tracked.
+- [ ] Export displays both.
+
+## Operational Constraints & Risks
+Constraints.
+`,
+      'utf8',
+    );
+
+    const report = validate_workspace(dec_ws);
+    expect(report.errors).toEqual([]);
+    const decisions = collect_open_decisions(dec_ws);
+    expect(decisions).toHaveLength(2);
+    const status_dec = format_status_summary(report, compute_readiness_rollup(dec_ws), [], decisions, {
+      decisions_only: true,
+    });
+    expect(status_dec).toContain('Open Decisions (1, grouped by owner):');
+    expect(status_dec).toContain('retry_policy');
+    expect(status_dec).toContain('Resolved Decisions (1):');
+    expect(status_dec).toContain('Resolution: Use short-lived bearer tokens.');
+
+    const graph = build_visualization_graph(dec_ws);
+    expect(graph.openDecisions).toHaveLength(1);
+    expect(graph.openDecisions[0].text).toContain('retry_policy');
+    expect(graph.resolvedDecisions).toEqual([
+      {
+        id: 'oc_001',
+        decisionId: 'auth_mode',
+        owner: 'security_team',
+        text: 'Choose session cookies vs bearer tokens.',
+        resolution: 'Use short-lived bearer tokens.',
+        resolvedAt: '2026-12-19',
+      },
+    ]);
+
+    const exp = export_stakeholder_report(dec_ws, { format: 'html', out: 'dec/overview.html' });
+    const html = readFileSync(exp.html_path!, 'utf8');
+    expect(html).toContain('Ready to build in parallel:');
+    expect(html).toContain('Resolved decisions (');
+    expect(html).toContain('Use short-lived bearer tokens.');
   });
 });

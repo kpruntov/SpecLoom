@@ -25,13 +25,15 @@ npx specloom init
 ```
 
 This creates:
-* `.specloom/01_operational_capabilities/` through `05_functional_chains/`
+* `.specloom/01_operational_capabilities/` through `05_functional_chains/`, plus starter `.specloom/overview.md`
 * `schemas/*.schema.json` (JSON Schema Draft 2020-12 definitions)
-* `skills/*/SKILL.md` (portable phase and orchestrator agent instructions)
+* `.agents/skills/specloom_*/SKILL.md` (portable phase and orchestrator agent instructions)
+* Root `AGENTS.md` (bounded SpecLoom workflow block)
+* `.github/agents/specloom.agent.md` (VS Code / GitHub Copilot custom agent definition)
 
 ### Step 2: Author Phase 1 (`oc_001`) and Check It
 
-Create `.specloom/01_operational_capabilities/oc_001_user_onboarding.md` following `skills/operational_capabilities/SKILL.md`:
+Fill in `.specloom/overview.md` (project name, tagline, and 2–3 sentence summary), then create `.specloom/01_operational_capabilities/oc_001_user_onboarding.md` following `.agents/skills/specloom_operational_capabilities/SKILL.md`:
 
 ```markdown
 ---
@@ -88,28 +90,44 @@ Advisory Coverage Gaps:
 
 ### Step 3: Handshake Agreed Phases
 
-After reviewing and refining Phase 1 with stakeholders, lock the baseline:
+After reviewing and refining Phase 1 with stakeholders, lock the baseline (preview first with `--dry-run` if desired):
 
 ```bash
+npx specloom handshake --phase oc --dry-run
 npx specloom handshake --phase 01_operational_capabilities
 ```
 
 Repeat the same Propose → Check → Handshake loop through System Capabilities (`02_system_capabilities`), Logical Architecture (`03_logical_architecture`), Physical Architecture (`04_physical_architecture`), and Functional Chains (`05_functional_chains`).
 
-### Step 4: Slice Context & Export Reports
+### Step 4: Build, Slice, Check Impact & Export
 
-During implementation, pull only the relevant slice for an agent or worker:
+Check topological build waves and copy-ready **"Ready to Build in Parallel"** commands:
+
+```bash
+npx specloom status --progress
+```
+
+During implementation, pull only the relevant slice for an agent or worker (includes reported `~N tokens` size):
 
 ```bash
 npx specloom context fchain_001 --format md
 ```
 
-Before CI merge or stakeholder review, run strict validation and export a consolidated Markdown report:
+Check reverse code-to-spec blast radius on your git working tree changes before merging:
+
+```bash
+npx specloom impact --changed
+```
+
+Before CI merge or stakeholder review, run strict validation, advisory lint checks (STE prose, criteria counts, and `>8000`-token slice budget), and export your overview:
 
 ```bash
 npx specloom check --strict
-npx specloom export --out docs/specloom_report.md
+npx specloom check --lint
+npx specloom export --format html
 ```
+
+`export --format html` generates a single standalone offline HTML file (`docs/specloom_overview.html`) with interactive Traceability, C4 Architecture & `Trace flow`, Delivery, Decisions, and How It Works tabs. Pass `--junit <path>` to `status` or `export` to include live JUnit XML pass/fail counts, or `--format md` for a Markdown report (`docs/specloom_report.md`).
 
 ---
 
@@ -121,13 +139,15 @@ You do not need to document an entire legacy repository upfront. Target only the
 npx specloom onboard src/billing tests/billing.test.ts --name billing
 ```
 
-This scans only `src/billing` and `tests/billing.test.ts` and generates a linked 5-phase draft slice (`oc_001` through `fchain_001`) pre-populated with your discovered `code_paths` and `test_paths` without editing any source code.
+This scans only `src/billing` and `tests/billing.test.ts`, automatically detects `runtime_stack` from project manifests (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, etc.) and infers `component_role` (`storage`, `interface`, or `controller`) from path conventions, and generates a linked 5-phase draft slice (`oc_001` through `fchain_001`) pre-populated with your discovered `code_paths` and `test_paths` without editing any source code.
 
 Refine the generated Markdown files, check validity (`npx specloom check`), and handshake (`npx specloom handshake --all`) before making code changes.
 
 ---
 
 ## 4. Connect an AI Agent via MCP
+
+> **Tip:** `AGENTS.md`, `.agents/skills/specloom_*/SKILL.md`, and `.github/agents/specloom.agent.md` already enable native discovery across IDEs (VS Code / GitHub Copilot, Cursor, Codex, Antigravity) without MCP. Adding `specloom-mcp` gives agents direct structured tool calls.
 
 Register `specloom-mcp` in your MCP client config:
 

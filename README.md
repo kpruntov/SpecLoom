@@ -13,7 +13,7 @@ It replaces scattered requirements spreadsheets and heavyweight task backlogs wi
 * **Human Handshakes & Delta Drift:** Lock agreed baselines with canonical SHA-256 hashes and detect post-agreement edits automatically.
 * **Embedded Verification:** Map `functional_chain` slices directly to your native test runner (`test_paths`) and roll up readiness to operational acceptance checks.
 * **Zero Native Dependencies:** Pure Node.js ESM (`>=20`) with no SQLite binaries, no lock files, and safe concurrent reads for parallel agents.
-* **Portable Agent Steering:** Phase and orchestrator `skills/*/SKILL.md` files work across AI harnesses without proprietary prompt lock-in.
+* **Portable Agent Steering:** Bounded `AGENTS.md` workflow guidance, `.agents/skills/specloom_*/SKILL.md` phase/orchestrator skills, and `.github/agents/specloom.agent.md` work across AI harnesses without proprietary prompt lock-in.
 
 ---
 
@@ -44,7 +44,7 @@ npm install -g specloom
 ### Greenfield Project
 
 ```bash
-# 1. Scaffold .specloom/, overview.md, schemas/, AGENTS.md, and .agents/skills/
+# 1. Scaffold .specloom/, overview.md, schemas/, AGENTS.md, .agents/skills/, and .github/agents/specloom.agent.md
 npx specloom init
 
 # 2. Author or draft specs phase by phase using .agents/skills/specloom_*/SKILL.md
@@ -54,8 +54,9 @@ npx specloom check
 # 4. Lock agreed artifacts with SHA-256 handshakes
 npx specloom handshake --phase 01_operational_capabilities
 
-# 5. Inspect phase readiness and export stakeholder Markdown or offline HTML
-npx specloom status
+# 5. Inspect build waves, parallel-ready slices, reverse code impact, and export overviews
+npx specloom status --progress
+npx specloom impact --changed
 npx specloom export --out docs/specloom_report.md
 npx specloom export --format html
 ```
@@ -110,24 +111,25 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 
 | CLI Command (`specloom` / `loom`) | MCP Tool (`specloom-mcp`) | Purpose |
 | :--- | :--- | :--- |
-| `init` | `specloom_init` | Scaffold `.specloom/`, `overview.md`, `schemas/`, `AGENTS.md`, and `.agents/skills/` idempotently |
-| `status [--decisions] [--progress]` | `specloom_status` | Show handshake counts, drift, stale children, open decisions, delivery waves, and readiness |
-| `check [--strict] [--lint]` | `specloom_check` | Validate schemas, one-way refs, dual-level sequences, and optional STE/glossary lint |
-| `context <id> [--format json\|md] [--slice <fchain_id>]` | `specloom_context` | Assemble a minimal, read-only `context_pack` for an agent |
-| `impact <id>` | `specloom_impact` | Compute upstream/downstream blast radius and mapped files |
+| `init` | `specloom_init` | Scaffold `.specloom/`, `overview.md`, `schemas/`, `AGENTS.md`, `.agents/skills/`, and `.github/agents/specloom.agent.md` idempotently |
+| `status [--decisions] [--progress] [--junit <path>]` | `specloom_status` | Show handshake counts, drift, stale children, open/resolved decisions, parallel-ready waves, JUnit results, and readiness |
+| `check [--strict] [--lint]` | `specloom_check` | Validate schemas, one-way refs, dual-level sequences, STE/glossary lint, and `>8000`-token slice budget advisories |
+| `context <id> [--format json\|md] [--slice <fchain_id>]` | `specloom_context` | Assemble a minimal, read-only `context_pack` with `~N tokens` size estimate |
+| `impact [id] [--files <paths...>] [--changed [base]]` | `specloom_impact` | Compute forward blast radius or reverse code-to-spec impact from changed files / git diffs |
 | `handshake [--id \| --phase \| --all] [--dry-run] [--yes]` | `specloom_handshake` | Lock agreed artifacts with canonical SHA-256 hashes |
-| `export [--format md\|html\|json\|all] [--out <path>] [--json-out <path>]` | `specloom_export` | Export Markdown report, offline interactive HTML overview, or resolved graph JSON |
-| `onboard <paths...> --name <slug>` | `specloom_onboard` | Seed an incremental slice from existing source/test paths |
-| `upgrade` | `specloom_upgrade` | Refresh bundled `schemas/`, `.agents/skills/`, and `AGENTS.md` block without touching `.specloom/` |
+| `export [--format md\|html\|json\|all] [--out <path>] [--json-out <path>] [--split-vendor] [--junit <path>]` | `specloom_export` | Export Markdown report, standalone offline HTML overview, or resolved graph JSON |
+| `onboard <paths...> --name <slug>` | `specloom_onboard` | Seed an incremental slice with manifest-detected `runtime_stack` and inferred `component_role` |
+| `upgrade` | `specloom_upgrade` | Refresh `schemas/`, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` |
 
 ---
 
-## What's New in v6.3.x
+## What's New in v6.4.x
 
-* **Interactive C4 Architecture Tab:** `specloom export --format html` now includes a dedicated **Architecture** tab (`Overview | Architecture | How it works`, deep-linkable via `#architecture`) rendering offline Mermaid C4 component diagrams at both `Physical (PCOMP)` and `Logical (LCOMP)` levels.
-* **Hover Executive Tooltips & Sticky Deep-Dive Panel:** Hovering any component box or external actor displays an executive summary tooltip; clicking highlights direct neighbors/edges and populates a sticky engineering deep-dive side panel with runtime stack, interfaces/ports, logical functions (inherited from realized `lcomp_*` at `PCOMP`), code paths, clickable dependency jumps, `Read full spec`, and `Show in Traceability`.
-* **Mouse Pan/Zoom & Generic Workspace Support:** Smooth 2D click-and-drag canvas panning, cursor-anchored mouse-wheel zoom, `Center / Fit`, `100%`, `Left → Right` / `Top → Bottom`, `BCE Role` / `Build Wave` grouping, `Mermaid source`, and `Download SVG`. Works generically across single, multi-node, or unhosted workspaces with sequence-derived actor-to-interface links.
-* **Non-Breaking Upgrade from v6.2.0:** Zero breaking changes to `.specloom/` specs, schemas, or CLI/MCP commands; simply run `specloom export --format html` to generate the new Architecture view.
+* **Standalone HTML, External Systems & C4 `Trace flow`:** `specloom export --format html` now defaults to a single self-contained offline HTML file (`--split-vendor` opts out to sibling `vendor/` assets). Optional `external_systems` on `sc_*` render separately on the right side of C4 diagrams, and the new `Trace flow` overlay walks functional chains step by step.
+* **Reverse Code-to-Spec Impact & JUnit XML Ingestion:** Trace git diffs or file lists back to affected specs with `specloom impact --changed [base]` / `--files <paths...>` (and `specloom_impact`), and roll up zero-dependency JUnit XML pass/fail results via `--junit <path>` on `status` and `export`.
+* **Multi-Team & Agent Delivery:** `status --progress` and the HTML Delivery tab add a **"Ready to Build in Parallel"** strip with copy-ready `specloom context <id> --format md` commands; `open_decisions` supports `resolution` / `resolved_at` as a lightweight resolved-decision log; `onboard` detects `runtime_stack` from manifests and infers `component_role`; and `context` / `check --lint` guard slice token budgets (`~N tokens`, `>8000` advisory).
+* **Updated Skills, Docs & Copilot Agent:** All 6 bundled skills, `AGENTS.md`, and `docs/*` are synced to v6.4, and `init` / `upgrade` now scaffold `.github/agents/specloom.agent.md` for VS Code / GitHub Copilot.
+* **Non-Breaking Upgrade from v6.3.x:** Run `specloom upgrade` in existing workspaces to refresh schemas, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` specs.
 
 *(See [CHANGELOG.md](CHANGELOG.md) for previous releases, v5 → v6 changes, and migration guides. Backwards-compatible `loom` and `loom-server` binary aliases remain available.)*
 

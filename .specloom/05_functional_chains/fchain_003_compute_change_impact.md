@@ -3,7 +3,7 @@ id: fchain_003
 type: functional_chain
 title: Build Derived Graph and Compute Change Blast Radius
 status: agreed
-agreed_hash: d243e31a1aa35e1589b4bfdd8eecc705aaa7f12ca7a264b7ce29ede9e15b254d
+agreed_hash: c5b9abf81bbbd079d61891251600d8f535b6e9da4e6d895bca44e896d1f16845
 refinement_stage: physical_refined
 realizes:
   - sc_003
@@ -52,6 +52,7 @@ sequenceDiagram
 
 ## Verification Criteria
 - [ ] Calling `compute_impact` on an operational or system capability returns all transitive downstream components, chains, `code_paths`, and `test_paths`.
+- [ ] Calling `compute_files_impact` (or `list_git_changed_files`) maps changed files back to owning `pcomp_*`, affected `fchain_*`, recommended `test_paths`, upstream contracts, and unmapped files.
 - [ ] Optional `@spec <id>` comments in repository source or test files appear in impact results without failing when absent.
 - [ ] Graph construction runs strictly in memory with zero lock files or database writes.
 - [ ] Parallel `specloom_impact` tool invocations execute concurrently with deterministic outputs.

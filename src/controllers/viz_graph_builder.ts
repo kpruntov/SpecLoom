@@ -1,9 +1,13 @@
-import { basename } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, isAbsolute, resolve } from 'node:path';
 import {
   type artifact_type,
   type delivery_progress_summary,
   type fchain_delivery_state,
   type fchain_delivery_status,
+  type junit_chain_result,
+  type junit_chain_status,
+  type junit_summary,
   type parsed_artifact,
   type pcomp_delivery_state,
   type pcomp_delivery_status,
@@ -77,6 +81,7 @@ const facet_fields: Record<
   ],
   system_capability: [
     ['Actors', 'system_actors'],
+    ['External systems', 'external_systems'],
     ['Functions', 'system_functions'],
     ['Quality attributes', 'quality_attributes'],
     ['Constraints', 'constraints'],
@@ -210,11 +215,206 @@ function empty_fchain_counts(): Record<fchain_delivery_state, number> {
   };
 }
 
+export interface parsed_junit_case {
+  classname: string;
+  name: string;
+  file?: string;
+  status: 'passed' | 'failed' | 'skipped';
+}
+
+export interface parsed_junit_suite {
+  name: string;
+  file?: string;
+  cases: parsed_junit_case[];
+}
+
+function decode_xml_attr(value: string): string {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function get_xml_attr(attrs: string, name: string): string | undefined {
+  const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
+  const m = attrs.match(re);
+  if (!m) return undefined;
+  return decode_xml_attr(m[1] ?? m[2] ?? '');
+}
+
+/**
+ * Parses standard JUnit XML reports (<testsuites> or bare <testsuite>) with zero dependencies.
+ */
+export function parse_junit_xml(xml_content: string): parsed_junit_suite[] {
+  const suites: parsed_junit_suite[] = [];
+  const suite_re = /<testsuite\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testsuite>)/gi;
+
+  for (const suite_match of xml_content.matchAll(suite_re)) {
+    const suite_attrs = suite_match[1] ?? '';
+    const suite_body = suite_match[2] ?? '';
+    const suite_name = get_xml_attr(suite_attrs, 'name') ?? '';
+    const suite_file = get_xml_attr(suite_attrs, 'file');
+    const cases: parsed_junit_case[] = [];
+
+    const case_re = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/gi;
+    for (const case_match of suite_body.matchAll(case_re)) {
+      const case_attrs = case_match[1] ?? '';
+      const case_body = case_match[2] ?? '';
+      const status: parsed_junit_case['status'] =
+        /<(?:failure|error)\b/i.test(case_body)
+          ? 'failed'
+          : /<skipped\b/i.test(case_body)
+            ? 'skipped'
+            : 'passed';
+      cases.push({
+        classname: get_xml_attr(case_attrs, 'classname') ?? '',
+        name: get_xml_attr(case_attrs, 'name') ?? '',
+        file: get_xml_attr(case_attrs, 'file') ?? suite_file,
+        status,
+      });
+    }
+
+    if (cases.length === 0) {
+      const tests = Number.parseInt(get_xml_attr(suite_attrs, 'tests') ?? '0', 10) || 0;
+      const failures = Number.parseInt(get_xml_attr(suite_attrs, 'failures') ?? '0', 10) || 0;
+      const errors = Number.parseInt(get_xml_attr(suite_attrs, 'errors') ?? '0', 10) || 0;
+      const skipped = Number.parseInt(get_xml_attr(suite_attrs, 'skipped') ?? '0', 10) || 0;
+      const failed = failures + errors;
+      const passed = Math.max(0, tests - failed - skipped);
+      for (let i = 0; i < passed; i += 1) {
+        cases.push({ classname: suite_name, name: `case_${i + 1}`, file: suite_file, status: 'passed' });
+      }
+      for (let i = 0; i < failed; i += 1) {
+        cases.push({ classname: suite_name, name: `failure_${i + 1}`, file: suite_file, status: 'failed' });
+      }
+      for (let i = 0; i < skipped; i += 1) {
+        cases.push({ classname: suite_name, name: `skipped_${i + 1}`, file: suite_file, status: 'skipped' });
+      }
+    }
+
+    suites.push({ name: suite_name, file: suite_file, cases });
+  }
+
+  return suites;
+}
+
+function norm_junit_path(value: string): string {
+  return value.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+}
+
+/**
+ * Evaluates a JUnit XML report against workspace functional chains and returns per-chain results and summary counts.
+ */
+export function evaluate_junit_results(
+  workspace_root: string,
+  junit_path: string,
+  chains: { id: string; test_paths: string[] }[],
+): { by_chain: Map<string, junit_chain_result>; summary: junit_summary } {
+  const full_path = isAbsolute(junit_path) ? junit_path : resolve(workspace_root, junit_path);
+  if (!existsSync(full_path)) {
+    throw new Error(`JUnit XML file not found: "${junit_path}"`);
+  }
+  const xml = readFileSync(full_path, 'utf8');
+  const suites = parse_junit_xml(xml);
+  const by_chain = new Map<string, junit_chain_result>();
+
+  let passed_chains = 0;
+  let failed_chains = 0;
+  let skipped_chains = 0;
+  let not_run_chains = 0;
+  let total_cases = 0;
+  let passed_cases = 0;
+  let failed_cases = 0;
+  let skipped_cases = 0;
+
+  for (const chain of chains) {
+    const norm_tests = chain.test_paths.map(norm_junit_path).filter(Boolean);
+    const matches_chain = (suite: parsed_junit_suite, tc: parsed_junit_case): boolean => {
+      const candidates = [tc.file ?? '', suite.file ?? '', suite.name, tc.classname, tc.name]
+        .filter(Boolean)
+        .map(norm_junit_path);
+      if (candidates.some((c) => c.includes(chain.id))) return true;
+      for (const tp of norm_tests) {
+        const tp_base = basename(tp);
+        if (candidates.some((c) => c === tp || c.endsWith(`/${tp}`) || c.endsWith(`/${tp_base}`) || c === tp_base)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    let total = 0;
+    let passed = 0;
+    let failed = 0;
+    let skipped = 0;
+    for (const suite of suites) {
+      for (const tc of suite.cases) {
+        if (!matches_chain(suite, tc)) continue;
+        total += 1;
+        if (tc.status === 'passed') passed += 1;
+        else if (tc.status === 'failed') failed += 1;
+        else skipped += 1;
+      }
+    }
+
+    const status: junit_chain_status =
+      total === 0
+        ? 'not_run'
+        : failed > 0
+          ? 'failed'
+          : passed === 0 && skipped > 0
+            ? 'skipped'
+            : 'passed';
+
+    if (status === 'passed') passed_chains += 1;
+    else if (status === 'failed') failed_chains += 1;
+    else if (status === 'skipped') skipped_chains += 1;
+    else not_run_chains += 1;
+
+    total_cases += total;
+    passed_cases += passed;
+    failed_cases += failed;
+    skipped_cases += skipped;
+
+    by_chain.set(chain.id, {
+      fchain_id: chain.id,
+      status,
+      total,
+      passed,
+      failed,
+      skipped,
+    });
+  }
+
+  return {
+    by_chain,
+    summary: {
+      file: junit_path,
+      total_chains: chains.length,
+      passed_chains,
+      failed_chains,
+      skipped_chains,
+      not_run_chains,
+      total_cases,
+      passed_cases,
+      failed_cases,
+      skipped_cases,
+    },
+  };
+}
+
 /**
  * Computes delivery progress combining topological `depends_on` waves,
- * on-disk `code_paths`/`test_paths` presence, and optional `.specloom/progress.yaml`.
+ * on-disk `code_paths`/`test_paths` presence, optional `.specloom/progress.yaml`,
+ * and optional JUnit XML test results.
  */
-export function compute_delivery_progress(workspace_root: string): delivery_progress_summary {
+export function compute_delivery_progress(
+  workspace_root: string,
+  options?: { junit_path?: string },
+): delivery_progress_summary {
   const graph = build_trace_graph(workspace_root);
   const waves = compute_dependency_waves(workspace_root);
   const progress_file = load_progress_file(workspace_root);
@@ -316,27 +516,55 @@ export function compute_delivery_progress(workspace_root: string): delivery_prog
     });
   }
 
+  const junit = options?.junit_path
+    ? evaluate_junit_results(
+        workspace_root,
+        options.junit_path,
+        functional_chains.map((fc) => ({ id: fc.id, test_paths: fc.test_paths })),
+      )
+    : undefined;
+  if (junit) {
+    for (const fc of functional_chains) {
+      const jr = junit.by_chain.get(fc.id);
+      if (jr) fc.junit_result = jr;
+    }
+  }
+
+  const ready_parallel_pcomps = physical_components
+    .filter((p) => p.state === 'not_started' && p.blocked_by.length === 0)
+    .map((p) => p.id);
+
   return {
     has_progress_file: progress_file.exists,
     waves,
+    ready_parallel_pcomps,
     physical_components,
     functional_chains,
     pcomp_counts,
     fchain_counts,
+    ...(junit ? { junit_summary: junit.summary } : {}),
   };
 }
 
 /**
  * Builds the resolved interactive overview graph directly from live SpecLoom validation,
- * graph, coverage, stale-children, and open-decisions engines.
+ * graph, coverage, stale-children, open-decisions, and optional JUnit XML engines.
  */
-export function build_visualization_graph(workspace_root: string): viz_graph_payload {
+export function build_visualization_graph(
+  workspace_root: string,
+  options?: { junit_path?: string },
+): viz_graph_payload {
   const coverage_gaps = compute_coverage_gaps(workspace_root);
   const report = validate_workspace(workspace_root, { coverage_gaps });
   const stale_children = compute_stale_children(workspace_root);
   const progress_file = load_progress_file(workspace_root);
   const overview = load_project_overview(workspace_root);
-  const delivery_progress = compute_delivery_progress(workspace_root);
+  const delivery_progress = compute_delivery_progress(workspace_root, options);
+  const junit_by_chain = new Map(
+    delivery_progress.functional_chains
+      .filter((fc) => fc.junit_result)
+      .map((fc) => [fc.id, fc.junit_result!]),
+  );
   const artifacts = parse_all_artifacts(workspace_root);
 
   const issues: viz_graph_issue[] = [];
@@ -360,6 +588,7 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
   const nodes = new Map<string, viz_graph_node>();
   const artifact_by_id = new Map<string, parsed_artifact>();
   const mentions_by_id = new Map<string, Map<string, string>>();
+  const resolved_decisions: NonNullable<viz_graph_payload['resolvedDecisions']> = [];
 
   for (const artifact of artifacts) {
     if (artifact.parse_error) continue;
@@ -386,10 +615,25 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
       });
     }
 
-    const structured_decisions = (artifact.frontmatter.open_decisions ?? []).map((dec) => ({
-      section: `frontmatter (${dec.owner})`,
-      text: `[${dec.id}] (${dec.owner}) ${dec.text}`,
-    }));
+    const all_structured = artifact.frontmatter.open_decisions ?? [];
+    const structured_decisions = all_structured
+      .filter((dec) => !dec.resolution)
+      .map((dec) => ({
+        section: `frontmatter (${dec.owner})`,
+        text: `[${dec.id}] (${dec.owner}) ${dec.text}`,
+      }));
+    for (const dec of all_structured) {
+      if (dec.resolution) {
+        resolved_decisions.push({
+          id: artifact.id,
+          decisionId: dec.id,
+          owner: dec.owner,
+          text: dec.text,
+          resolution: dec.resolution,
+          ...(dec.resolved_at ? { resolvedAt: dec.resolved_at } : {}),
+        });
+      }
+    }
     const combined_decisions = [...structured_decisions, ...body_info.open_decisions];
 
     const declared_status = artifact.frontmatter.status ?? 'draft';
@@ -415,6 +659,10 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
       file: artifact.relative_path,
       tags: to_string_list(artifact.frontmatter.tags),
       actors: actor_field ? to_string_list(artifact.frontmatter[actor_field]) : [],
+      ...(artifact.type === 'system_capability' &&
+      (artifact.frontmatter.external_systems ?? []).length > 0
+        ? { externalSystems: to_string_list(artifact.frontmatter.external_systems) }
+        : {}),
       facets,
       summary: body_info.summary,
       body: artifact.body.trim(),
@@ -427,6 +675,9 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
       missingTests: [],
       ...(delivery_state_value ? { deliveryState: delivery_state_value } : {}),
       ...(progress_entry?.note ? { deliveryNote: progress_entry.note } : {}),
+      ...(artifact.type === 'functional_chain' && junit_by_chain.has(artifact.id)
+        ? { junitResult: junit_by_chain.get(artifact.id)! }
+        : {}),
     });
   }
 
@@ -550,8 +801,16 @@ export function build_visualization_graph(workspace_root: string): viz_graph_pay
     openDecisions: sorted_nodes.flatMap((n) =>
       n.openDecisions.map((d) => ({ id: n.id, section: d.section, text: d.text })),
     ),
+    ...(resolved_decisions.length > 0
+      ? {
+          resolvedDecisions: resolved_decisions.sort(
+            (a, b) => a.owner.localeCompare(b.owner) || a.id.localeCompare(b.id) || a.decisionId.localeCompare(b.decisionId),
+          ),
+        }
+      : {}),
     staleChildren: stale_children,
     deliveryProgress: delivery_progress,
+    ...(delivery_progress.junit_summary ? { junitSummary: delivery_progress.junit_summary } : {}),
     stats: {
       artifacts: sorted_nodes.length,
       agreed: count_nodes((n) => n.status === 'agreed'),

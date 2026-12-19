@@ -26,6 +26,8 @@ Physical Architecture binds agreed `logical_component` boundaries to concrete ru
 - **One-Way Soft Links:** Point up to `lcomp_XXX` via `realizes`. Never edit parent `lcomp_*` files to add reverse links.
 - **Avoid Hollow Pass-Through Layers:** A `pcomp_*` inherits effective BCE roles from every `lcomp_*` in its `realizes` list. Group cohesive capabilities in one physical module instead of splitting artificial pass-through layers solely for BCE connectivity.
 - **Implementation Progress:** Track live module coding in `.specloom/progress.yaml` (`not_started | in_progress | implemented`); devs or agents update this directly without altering `agreed_hash`.
+- **Open Decisions Log:** Record unresolved choices in optional `open_decisions` (`id`, `owner`, `text`). When settled, add `resolution` and optional `resolved_at` instead of deleting the entry.
+- **Context Budget:** Keep each `pcomp_*` slice focused so `specloom context <id>` stays within the recommended `~8000` token budget (`specloom check --lint` warns via `context_budget_exceeded`).
 
 ## 3. Execution Procedure (Inspect -> Map -> Validate -> Handshake)
 1. **Inspect Agreed LCOMPs:** Read all `.specloom/03_logical_architecture/lcomp_*.md` files.

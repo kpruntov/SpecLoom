@@ -92,6 +92,14 @@
           "text": {
             "type": "string",
             "minLength": 1
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolved_at": {
+            "type": "string",
+            "minLength": 4
           }
         }
       },

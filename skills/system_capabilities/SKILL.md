@@ -11,7 +11,8 @@ System Capabilities translate agreed `operational_capability` artifacts into **w
 ## 2. Artifact Format & Rules
 - **File Path:** `.specloom/02_system_capabilities/sc_XXX_<slug>.md` (one file per system capability, `snake_case` filename).
 - **Schema Validation:** YAML frontmatter MUST validate against `schemas/system_capability.schema.json`.
-- **Naming Convention:** All identifiers, keys, `system_actors`, `system_functions`, `quality_attributes`, `constraints`, and `tags` MUST use `snake_case` (`^[a-z][a-z0-9_]*$`).
+- **Naming Convention:** All identifiers, keys, `system_actors`, `external_systems`, `system_functions`, `quality_attributes`, `constraints`, and `tags` MUST use `snake_case` (`^[a-z][a-z0-9_]*$`).
+- **Actors vs. External Systems:** List humans, agents, and operators in `system_actors`. Optionally list external APIs, databases, or third-party services in `external_systems` so C4 diagrams render them separately on the right side of the system boundary.
 - **Writing Style (ASD-STE100):** Write all specification prose in Simplified Technical English (ASD-STE100): use short sentences (max 20 words for instructions, 25 words for descriptions), active voice, one idea per sentence, one approved term per concept, and zero ambiguous qualifiers.
 - **Required Markdown Sections:**
   - `## System Purpose & Boundary` — What external problem this capability solves and what sits inside vs. outside the system boundary.
@@ -20,6 +21,7 @@ System Capabilities translate agreed `operational_capability` artifacts into **w
   - `## System Acceptance Criteria` — 3–5 concrete, testable `- [ ]` black-box criteria verifying system behavior.
 - **One-Way Soft Links:** Reference parent Operational Capabilities (`oc_XXX`) via `realizes`. Never edit parent `oc_*` files to add reverse links.
 - **Black-Box Guardrail:** Describe external behavior, contracts, and constraints only—do NOT design internal logical components, physical modules, or code layouts here.
+- **Open Decisions Log:** Record unresolved choices in optional `open_decisions` (`id`, `owner`, `text`). When settled, add `resolution` and optional `resolved_at` instead of deleting the entry.
 
 ## 3. Execution Procedure (Propose -> Refine -> Handshake)
 1. **Inspect Upstream OCs:** Read all `.specloom/01_operational_capabilities/oc_*.md` files (confirming Phase 1 is handshaked, or flagging any unagreed drafts).

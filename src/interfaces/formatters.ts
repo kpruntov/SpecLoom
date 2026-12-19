@@ -2,9 +2,11 @@ import {
   type delivery_progress_summary,
   type export_result,
   type fchain_delivery_state,
+  type file_impact_report,
   type handshake_result,
   type impact_report,
   type init_result,
+  type junit_summary,
   type onboard_result,
   type open_decision_record,
   type pcomp_delivery_state,
@@ -84,23 +86,38 @@ export function format_validation_report(report: validation_report): string {
 
 function format_grouped_open_decisions(open_decisions: open_decision_record[]): string[] {
   const lines: string[] = [];
-  if (open_decisions.length === 0) {
+  const unresolved = open_decisions.filter((d) => !d.resolution);
+  const resolved = open_decisions.filter((d) => Boolean(d.resolution));
+
+  if (unresolved.length === 0) {
     lines.push('Open Decisions: none');
-    return lines;
-  }
-  lines.push(`Open Decisions (${open_decisions.length}, grouped by owner):`);
-  const by_owner = new Map<string, open_decision_record[]>();
-  for (const dec of open_decisions) {
-    const group = by_owner.get(dec.owner) ?? [];
-    group.push(dec);
-    by_owner.set(dec.owner, group);
-  }
-  for (const [owner, items] of [...by_owner.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    lines.push(`  [${owner}]`);
-    for (const item of items) {
-      lines.push(`    - ${item.artifact_id} (${item.id}): ${item.text}`);
+  } else {
+    lines.push(`Open Decisions (${unresolved.length}, grouped by owner):`);
+    const by_owner = new Map<string, open_decision_record[]>();
+    for (const dec of unresolved) {
+      const group = by_owner.get(dec.owner) ?? [];
+      group.push(dec);
+      by_owner.set(dec.owner, group);
+    }
+    for (const [owner, items] of [...by_owner.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      lines.push(`  [${owner}]`);
+      for (const item of items) {
+        lines.push(`    - ${item.artifact_id} (${item.id}): ${item.text}`);
+      }
     }
   }
+
+  if (resolved.length > 0) {
+    lines.push('');
+    lines.push(`Resolved Decisions (${resolved.length}):`);
+    for (const item of resolved) {
+      const date_tag = item.resolved_at ? ` [${item.resolved_at}]` : '';
+      lines.push(
+        `  - ${item.artifact_id} (${item.id}, ${item.owner})${date_tag}: ${item.text} -> Resolution: ${item.resolution}`,
+      );
+    }
+  }
+
   return lines;
 }
 
@@ -110,6 +127,14 @@ function format_pcomp_counts(counts: Record<pcomp_delivery_state, number>): stri
 
 function format_fchain_counts(counts: Record<fchain_delivery_state, number>): string {
   return `not_started=${counts.not_started}, in_progress=${counts.in_progress}, verified=${counts.verified}`;
+}
+
+function format_junit_summary_lines(js: junit_summary): string[] {
+  return [
+    `Test Results (JUnit: ${js.file}):`,
+    `  - Chains: ${js.passed_chains} passed, ${js.failed_chains} failed, ${js.skipped_chains} skipped, ${js.not_run_chains} not_run`,
+    `  - Cases: ${js.passed_cases}/${js.total_cases} passed (${js.failed_cases} failed, ${js.skipped_cases} skipped)`,
+  ];
 }
 
 /**
@@ -122,6 +147,20 @@ export function format_delivery_progress(summary: delivery_progress_summary): st
   );
   lines.push(`  Physical components (implementation): ${format_pcomp_counts(summary.pcomp_counts)}`);
   lines.push(`  Functional chains (verification): ${format_fchain_counts(summary.fchain_counts)}`);
+  if (summary.junit_summary) {
+    lines.push('');
+    lines.push(...format_junit_summary_lines(summary.junit_summary));
+  }
+  if (summary.ready_parallel_pcomps.length > 0) {
+    const pcomp_map = new Map(summary.physical_components.map((p) => [p.id, p]));
+    lines.push('');
+    lines.push(`Ready to Build in Parallel (${summary.ready_parallel_pcomps.length} unblocked):`);
+    for (const pid of summary.ready_parallel_pcomps) {
+      const item = pcomp_map.get(pid);
+      if (!item) continue;
+      lines.push(`  - ${item.id} (Wave ${item.wave}): ${item.title} -> specloom context ${item.id} --format md`);
+    }
+  }
   lines.push('');
   lines.push('Dependency Waves (by pcomp.depends_on):');
 
@@ -149,8 +188,11 @@ export function format_delivery_progress(summary: delivery_progress_summary): st
       const blocked =
         fc.blocked_by.length > 0 ? ` | blocked_by=[${fc.blocked_by.join(', ')}]` : '';
       const note = fc.note ? ` | note: ${fc.note}` : '';
+      const junit_tag = fc.junit_result
+        ? ` | junit=${fc.junit_result.status}(${fc.junit_result.passed}/${fc.junit_result.total})`
+        : '';
       lines.push(
-        `  - ${fc.id} [${fc.state}] (${fc.refinement_stage}) tests=${present}/${fc.test_paths.length}${blocked}${note} | ${fc.title}`,
+        `  - ${fc.id} [${fc.state}] (${fc.refinement_stage}) tests=${present}/${fc.test_paths.length}${junit_tag}${blocked}${note} | ${fc.title}`,
       );
     }
   }
@@ -196,6 +238,15 @@ export function format_status_summary(
       lines.push(
         `  - ${oc.id} (${oc.status}): ${oc.ready_chain_count}/${oc.total_chain_count} chains with test files | ${oc.title}`,
       );
+    }
+  }
+  if (rollup.junit_summary) {
+    lines.push('');
+    lines.push(...format_junit_summary_lines(rollup.junit_summary));
+    for (const fc of rollup.functional_chains) {
+      const jr = fc.junit_result;
+      if (!jr) continue;
+      lines.push(`  - ${fc.id}: ${jr.status} (${jr.passed}/${jr.total} passed)`);
     }
   }
   const chains_with_missing_tests = rollup.functional_chains.filter(
@@ -257,6 +308,21 @@ export function format_impact_report(impact: impact_report): string {
   ].join('\n');
 }
 
+export function format_file_impact_report(report: file_impact_report): string {
+  const fmt = (items: string[]) => (items.length > 0 ? items.join(', ') : 'none');
+  return [
+    `Changed-File Impact (${report.changed_files.length} file${report.changed_files.length === 1 ? '' : 's'})`,
+    `  Changed files: ${fmt(report.changed_files)}`,
+    `  Owning pcomps: ${fmt(report.owning_pcomps)}`,
+    `  Touched specs: ${fmt(report.touched_specs)}`,
+    `  Affected fchains: ${fmt(report.affected_fchains)}`,
+    `  Upstream contracts: ${fmt(report.upstream_contracts)}`,
+    `  Recommended test_paths: ${fmt(report.recommended_test_paths)}`,
+    `  Optional @spec mentions: ${fmt(report.optional_code_mentions)}`,
+    `  Unmapped files: ${fmt(report.unmapped_files)}`,
+  ].join('\n');
+}
+
 export function format_handshake_result(result: handshake_result): string {
   const header = result.dry_run
     ? `Handshake dry-run: would_update=${result.updated_ids.length}, already_agreed=${result.skipped_ids.length}`
@@ -278,7 +344,7 @@ export function format_export_result(result: export_result): string {
     lines.push(`  Markdown: ${result.out_path}`);
   }
   if (result.html_path) {
-    lines.push(`  HTML: ${result.html_path}`);
+    lines.push(`  HTML: ${result.html_path}${result.standalone ? ' (standalone)' : ''}`);
   }
   if (result.vendor_path) {
     lines.push(`  Vendor: ${result.vendor_path}`);
@@ -295,10 +361,17 @@ export function format_export_result(result: export_result): string {
 }
 
 export function format_onboard_result(result: onboard_result): string {
-  return [
+  const lines = [
     `Onboarded brownfield slice "${result.slice_name}"`,
     `  Created draft files: ${result.created_files.join(', ')}`,
     `  Discovered code paths: ${result.discovered_code_paths.length}`,
     `  Discovered test paths: ${result.discovered_test_paths.length}`,
-  ].join('\n');
+  ];
+  if (result.inferred_role) {
+    lines.push(`  Inferred role: ${result.inferred_role}`);
+  }
+  if (result.detected_runtime_stack && result.detected_runtime_stack.length > 0) {
+    lines.push(`  Detected runtime_stack: ${result.detected_runtime_stack.join(', ')}`);
+  }
+  return lines.join('\n');
 }

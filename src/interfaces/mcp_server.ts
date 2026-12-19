@@ -12,8 +12,10 @@ import {
 } from '../controllers/context_controller.js';
 import {
   compute_coverage_gaps,
+  compute_files_impact,
   compute_impact,
   compute_stale_children,
+  list_git_changed_files,
 } from '../controllers/graph_controller.js';
 import {
   collect_open_decisions,
@@ -55,7 +57,13 @@ export const mcp_tool_definitions = [
     description: 'Return phase handshake counts, drift IDs, and verification readiness rollup',
     inputSchema: {
       type: 'object',
-      properties: { dir: { type: 'string' } },
+      properties: {
+        dir: { type: 'string' },
+        junit_path: {
+          type: 'string',
+          description: 'Optional JUnit XML test report path for pass/fail chain verification results',
+        },
+      },
     },
   },
   {
@@ -90,14 +98,26 @@ export const mcp_tool_definitions = [
   },
   {
     name: 'specloom_impact',
-    description: 'Compute upstream and downstream blast radius for an artifact ID',
+    description: 'Compute upstream/downstream blast radius for an artifact ID or reverse impact from changed files',
     inputSchema: {
       type: 'object',
       properties: {
         dir: { type: 'string' },
         id: { type: 'string' },
+        files: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Changed repository file paths for reverse impact lookup',
+        },
+        changed: {
+          type: 'boolean',
+          description: 'Inspect git working tree changes (and optional base ref diff)',
+        },
+        base: {
+          type: 'string',
+          description: 'Optional git base ref for diff when changed=true',
+        },
       },
-      required: ['id'],
     },
   },
   {
@@ -127,6 +147,14 @@ export const mcp_tool_definitions = [
         format: { type: 'string', enum: ['md', 'html', 'json', 'all'] },
         out: { type: 'string' },
         json_out: { type: 'string' },
+        split_vendor: {
+          type: 'boolean',
+          description: 'Write sibling vendor/ folder instead of standalone single-file HTML (default: false)',
+        },
+        junit_path: {
+          type: 'string',
+          description: 'Optional JUnit XML test report path to include pass/fail results in exports',
+        },
       },
     },
   },
@@ -182,12 +210,14 @@ export function execute_mcp_tool(
       return { text: JSON.stringify(report, null, 2), is_error: !report.ok };
     }
     if (tool_name === 'specloom_status') {
+      const junit_path =
+        typeof args.junit_path === 'string' && args.junit_path ? args.junit_path : undefined;
       const coverage_gaps = compute_coverage_gaps(workspace_root);
       const report = validate_workspace(workspace_root, { coverage_gaps });
-      const rollup = compute_readiness_rollup(workspace_root);
+      const rollup = compute_readiness_rollup(workspace_root, { junit_path });
       const stale_children = compute_stale_children(workspace_root);
       const open_decisions = collect_open_decisions(workspace_root);
-      const delivery_progress = compute_delivery_progress(workspace_root);
+      const delivery_progress = compute_delivery_progress(workspace_root, { junit_path });
       return {
         text: JSON.stringify(
           { report, rollup, stale_children, open_decisions, delivery_progress },
@@ -207,8 +237,19 @@ export function execute_mcp_tool(
       return { text, is_error: false };
     }
     if (tool_name === 'specloom_impact') {
+      const arg_files = Array.isArray(args.files) ? args.files.map(String) : [];
+      const use_changed = args.changed === true;
+      if (use_changed || arg_files.length > 0) {
+        const base_ref = typeof args.base === 'string' && args.base ? args.base : undefined;
+        const files = [
+          ...(use_changed ? list_git_changed_files(workspace_root, base_ref) : []),
+          ...arg_files,
+        ];
+        const file_impact = compute_files_impact(workspace_root, files);
+        return { text: JSON.stringify(file_impact, null, 2), is_error: false };
+      }
       const id = String(args.id ?? '');
-      if (!id) throw new Error('Missing required parameter "id"');
+      if (!id) throw new Error('Provide "id", "files", or "changed: true"');
       const impact = compute_impact(workspace_root, id);
       return { text: JSON.stringify(impact, null, 2), is_error: false };
     }
@@ -225,7 +266,16 @@ export function execute_mcp_tool(
       const format = typeof args.format === 'string' ? (args.format as export_format) : undefined;
       const out = typeof args.out === 'string' ? args.out : undefined;
       const json_out = typeof args.json_out === 'string' ? args.json_out : undefined;
-      const result = export_stakeholder_report(workspace_root, { format, out, json_out });
+      const split_vendor = args.split_vendor === true;
+      const junit_path =
+        typeof args.junit_path === 'string' && args.junit_path ? args.junit_path : undefined;
+      const result = export_stakeholder_report(workspace_root, {
+        format,
+        out,
+        json_out,
+        split_vendor,
+        junit_path,
+      });
       return { text: JSON.stringify(result, null, 2), is_error: false };
     }
     if (tool_name === 'specloom_onboard') {

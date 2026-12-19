@@ -1,27 +1,27 @@
 pcomp_001:
   state: implemented
-  note: "CLI adapter and formatters implemented (including status --progress and export formats)"
+  note: "CLI adapter and formatters implemented (including status --progress/--junit, impact --files/--changed, and export --split-vendor/--junit)"
 pcomp_002:
   state: implemented
-  note: "Stateless stdio MCP server implemented (including delivery_progress in specloom_status)"
+  note: "Stateless stdio MCP server implemented (including delivery_progress, reverse file impact, and optional junit_path)"
 pcomp_003:
   state: implemented
   note: "Workspace store, bundled schemas/skills loader, and canonical SHA-256 hasher implemented"
 pcomp_004:
   state: implemented
-  note: "Validation, dual-level BCE sequences, lint, handshake safety, and progress.yaml validation implemented"
+  note: "Validation, dual-level BCE sequences, lint (including context_budget_exceeded), handshake safety, and progress.yaml validation implemented"
 pcomp_005:
   state: implemented
-  note: "In-memory trace graph, impact, coverage gaps, stale children, and depends_on waves implemented"
+  note: "In-memory trace graph, impact, reverse changed-file/git-diff impact, coverage gaps, stale children, and depends_on waves implemented"
 pcomp_006:
   state: implemented
-  note: "Context pack assembly with chain criteria, --slice, and delivery progress implemented"
+  note: "Context pack assembly with chain criteria, --slice, estimated_tokens, and delivery progress implemented"
 pcomp_007:
   state: implemented
-  note: "Readiness rollup, delivery progress, Markdown/HTML/JSON export, and interactive delivery/architecture/guide views implemented"
+  note: "Readiness rollup, JUnit XML ingestion, ready_parallel_pcomps, resolved decision log, standalone/split HTML export, C4 chain overlay, external systems, and guide views implemented"
 pcomp_008:
   state: implemented
-  note: "Brownfield incremental slice onboarding implemented"
+  note: "Brownfield incremental slice onboarding with runtime_stack detection and role inference implemented"
 fchain_001:
   state: verified
 fchain_002:
