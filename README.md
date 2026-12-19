@@ -1,8 +1,8 @@
 # SpecLoom
 
-SpecLoom is an MBSE/Arcadia specification, traceability, and context-pack engine for human engineers and AI coding agents.
+SpecLoom is an **architecture governance and coordination layer for AI-native software engineering**.
 
-It is a lightweight framework for AI-driven, human-controlled development — giving teams and coding agents Git-native Markdown + YAML specifications, deterministic SHA-256 human handshakes, and surgical `context_pack` slices alongside existing delivery trackers.
+It pairs Git-native Markdown + YAML specifications, deterministic SHA-256 human handshakes, and surgical `context_pack` slices alongside your existing delivery trackers (Jira, Linear, GitHub Issues), using a lightweight five-phase structure inspired by MBSE/Arcadia.
 
 **Website & Live Interactive Demo:** [kpruntov.github.io/SpecLoom](https://kpruntov.github.io/SpecLoom/) · [Explore SpecLoom's Own Specs Live](https://kpruntov.github.io/SpecLoom/demo/)
 
@@ -16,6 +16,14 @@ It is a lightweight framework for AI-driven, human-controlled development — gi
 * **Embedded Verification:** Map `functional_chain` slices directly to your native test runner (`test_paths`) and roll up readiness to operational acceptance checks.
 * **Zero Native Dependencies:** Pure Node.js ESM (`>=20`) with no SQLite binaries, no lock files, and safe concurrent reads for parallel agents.
 * **Portable Agent Steering:** Bounded `AGENTS.md` workflow guidance, `.agents/skills/specloom_*/SKILL.md` phase/orchestrator skills, and `.github/agents/specloom.agent.md` work across AI harnesses without proprietary prompt lock-in.
+
+---
+
+## When to Use (and When to Skip)
+
+* **Skip SpecLoom** for small scripts, prototypes, or single-file tools.
+* **Use SpecLoom** when multiple AI sessions or engineers share one repo and need locked boundaries.
+* **Token savings on this repo:** 37 `.specloom/` files total `~22,900` tokens. `specloom context pcomp_005 --format md` is `~3,760` tokens (~84% smaller). Savings grow as repos scale.
 
 ---
 

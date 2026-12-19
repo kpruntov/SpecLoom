@@ -679,6 +679,47 @@
   .arch-quick-item:hover { border-color: var(--clay); background: rgba(217, 119, 87, 0.06); }
   .arch-quick-item + .arch-quick-item { margin-top: 6px; }
   .arch-empty { padding: 28px 20px; text-align: center; color: var(--gray-500); font-size: 13.5px; }
+
+  /* ---------- first-time orientation bar ---------- */
+  .orient-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: var(--oat);
+    border: 1.5px solid #D3C6B2;
+    border-radius: var(--radius-panel);
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--slate);
+  }
+  .orient-banner[hidden] { display: none; }
+  .orient-body a, .orient-link {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    font-weight: 500;
+    color: #8A3F25;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+  .orient-body a:hover, .orient-link:hover { color: var(--slate); }
+  .orient-close {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #C5B69F;
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--gray-700);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .orient-close:hover { border-color: var(--clay); color: #8A3F25; }
 </style>
 </head>
 <body>
@@ -708,6 +749,13 @@
   </header>
 
   <div id="tab-overview">
+  <div class="orient-banner" id="first-time-guide">
+    <div class="orient-body">
+      <strong>Quick start:</strong>
+      Open <button type="button" class="orient-link" data-jump-tab="architecture">Architecture</button> for C4 diagrams and <code>Trace flow</code>. Click any card below to inspect its spec. Check <a href="#delivery">Delivery</a> for waves and tests, or read <button type="button" class="orient-link" data-jump-tab="guide">How it works</button>.
+    </div>
+    <button type="button" class="orient-close" id="orient-dismiss" aria-label="Dismiss guide">Hide</button>
+  </div>
   <div id="project-overview" hidden></div>
   <section id="summary"><div class="summary-band" id="stats"></div></section>
 
@@ -1994,6 +2042,29 @@ function wire() {
       history.replaceState(null, '', state.tab === 'overview' ? (state.sel ? `#${state.sel}` : location.pathname + location.search) : `#${state.tab}`);
     });
   });
+  const guide_el = $('first-time-guide');
+  if (guide_el) {
+    try {
+      if (sessionStorage.getItem('specloom_orient_hidden') === '1') guide_el.hidden = true;
+    } catch {}
+    guide_el.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target_tab = btn.getAttribute('data-jump-tab');
+        if (!target_tab) return;
+        setTab(target_tab);
+        history.replaceState(null, '', `#${target_tab}`);
+      });
+    });
+    const dismiss_btn = $('orient-dismiss');
+    if (dismiss_btn) {
+      dismiss_btn.addEventListener('click', () => {
+        guide_el.hidden = true;
+        try {
+          sessionStorage.setItem('specloom_orient_hidden', '1');
+        } catch {}
+      });
+    }
+  }
   const seg = $('status-filter');
   for (const s of ['all', 'agreed', 'draft', 'modified']) {
     seg.append(h('button', { 'aria-pressed': String(s === 'all'), onclick: () => {

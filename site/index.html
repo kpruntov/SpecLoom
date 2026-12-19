@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SpecLoom — MBSE/Arcadia Specs for Humans and AI Agents</title>
-<meta name="description" content="Git-native Markdown + YAML specifications, SHA-256 human handshakes, C4 Architecture views, and surgical context packs for AI coding agents.">
+<title>SpecLoom — Architecture Governance &amp; Coordination for AI-Native Engineering</title>
+<meta name="description" content="SpecLoom is an architecture governance and coordination layer for AI-native software engineering. Git-native Markdown + YAML specs, SHA-256 human handshakes, and minimal context packs.">
 <style>
   :root {
     --ivory: #FAF9F5;
@@ -115,7 +115,7 @@
 
   /* ---------- hero ---------- */
   .hero {
-    padding: 68px 0 48px;
+    padding: 64px 0 42px;
   }
   .eyebrow {
     display: inline-block;
@@ -137,12 +137,12 @@
     line-height: 1.08;
     letter-spacing: -0.02em;
     margin: 0 0 18px;
-    max-width: 780px;
+    max-width: 790px;
   }
   .hero-lead {
     font-size: 17px;
     color: var(--gray-700);
-    max-width: 680px;
+    max-width: 720px;
     margin: 0 0 28px;
   }
   .cta-row {
@@ -220,7 +220,7 @@
 
   /* ---------- sections ---------- */
   section {
-    padding: 40px 0;
+    padding: 36px 0;
     scroll-margin-top: 72px;
   }
   h2 {
@@ -233,8 +233,8 @@
   .section-lead {
     color: var(--gray-500);
     font-size: 15px;
-    max-width: 720px;
-    margin: 0 0 22px;
+    max-width: 760px;
+    margin: 0 0 18px;
   }
   hr.rule {
     border: none;
@@ -242,7 +242,7 @@
     margin: 0 0 22px;
   }
 
-  /* ---------- showcase cards ---------- */
+  /* ---------- cards & grids ---------- */
   .grid-3 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -282,6 +282,13 @@
     font-size: 14.5px;
     color: var(--gray-700);
   }
+  .card ul {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 14px;
+    color: var(--gray-700);
+  }
+  .card li + li { margin-top: 6px; }
   .card-link {
     margin-top: auto;
     padding-top: 6px;
@@ -312,28 +319,48 @@
     border-color: var(--clay);
     background: rgba(217, 119, 87, 0.12);
   }
+  .pill.rust {
+    color: var(--rust);
+    border-color: var(--rust);
+    background: rgba(176, 74, 63, 0.08);
+  }
 
-  /* ---------- five phases ---------- */
+  /* ---------- five-minute example ---------- */
   .phase-grid {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
   .phase-card {
     background: var(--white);
     border: var(--border);
     border-radius: var(--radius-panel);
-    padding: 16px 14px;
+    padding: 15px 14px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
+  }
+  .phase-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
   }
   .phase-num {
     font-family: var(--mono);
     font-size: 11px;
     color: var(--clay-dark);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
+  }
+  .phase-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--gray-500);
+    background: var(--gray-100);
+    border: 1px solid var(--gray-300);
+    border-radius: 5px;
+    padding: 1px 5px;
   }
   .phase-card h3 {
     font-family: var(--serif);
@@ -353,17 +380,71 @@
     padding-top: 6px;
     border-top: 1px solid var(--gray-100);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10.5px;
     color: var(--gray-500);
   }
+  .quiet-note {
+    font-size: 13px;
+    color: var(--gray-500);
+    margin: 0 0 18px;
+  }
+
+  /* ---------- metrics table ---------- */
+  .metric-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin-top: 2px;
+  }
+  .metric-table th,
+  .metric-table td {
+    text-align: left;
+    padding: 7px 6px;
+    border-bottom: 1px solid var(--gray-100);
+    vertical-align: top;
+  }
+  .metric-table tr:last-child td { border-bottom: none; }
+  .metric-num {
+    font-family: var(--mono);
+    white-space: nowrap;
+    text-align: right;
+  }
+  .metric-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--gray-100);
+    overflow: hidden;
+    margin-top: 4px;
+  }
+  .metric-bar span {
+    display: block;
+    height: 100%;
+    background: var(--clay);
+    border-radius: 999px;
+  }
+  .metric-bar span.olive { background: var(--olive); }
+
+  /* ---------- callout ---------- */
   .callout {
     background: var(--oat);
     border: 1.5px solid #D3C6B2;
     border-radius: var(--radius-panel);
-    padding: 15px 18px;
+    padding: 16px 20px;
     font-size: 14px;
     color: var(--slate);
+    margin-top: 16px;
   }
+  .callout h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 18px;
+    margin: 0 0 8px;
+  }
+  .callout ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+  .callout li + li { margin-top: 6px; }
   .callout code {
     background: rgba(255, 255, 255, 0.68);
     padding: 1px 5px;
@@ -371,7 +452,7 @@
     font-size: 0.9em;
   }
 
-  /* ---------- steps ---------- */
+  /* ---------- steps & snippets ---------- */
   .step-num {
     display: inline-flex;
     align-items: center;
@@ -390,7 +471,7 @@
     border: 1px solid var(--gray-300);
     border-radius: 5px;
     padding: 1px 5px;
-    font-size: 0.87em;
+    font-size: 0.86em;
   }
   pre.snippet {
     margin: 6px 0 0;
@@ -403,9 +484,7 @@
     overflow-x: auto;
     position: relative;
   }
-  .snippet-wrap {
-    position: relative;
-  }
+  .snippet-wrap { position: relative; }
   .snippet-wrap .copy-btn {
     position: absolute;
     top: 8px;
@@ -426,10 +505,15 @@
     padding: 2px 7px;
     color: var(--gray-700);
   }
+  .fine-note {
+    font-size: 12.5px;
+    color: var(--gray-500);
+    margin-top: 4px;
+  }
 
   /* ---------- footer ---------- */
   footer {
-    margin-top: 32px;
+    margin-top: 28px;
     padding: 28px 0 48px;
     border-top: 1px solid var(--gray-300);
     color: var(--gray-500);
@@ -475,7 +559,8 @@
   <div class="container topbar-inner">
     <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>SpecLoom</a>
     <nav class="nav-links" aria-label="Primary navigation">
-      <a class="nav-pill" href="#phases">5 Phases</a>
+      <a class="nav-pill" href="#example">5-Minute Example</a>
+      <a class="nav-pill" href="#fit">Honest Fit</a>
       <a class="nav-pill" href="#how-to-work">How to Work</a>
       <a class="nav-pill" href="#integrations">Integrations</a>
       <a class="nav-pill" href="https://github.com/kpruntov/SpecLoom">GitHub</a>
@@ -489,10 +574,10 @@
 
     <!-- Hero -->
     <section class="hero">
-      <div class="eyebrow">MBSE / Arcadia for AI Coding Agents · Node &gt;= 20 · MIT</div>
+      <div class="eyebrow">Architecture Governance &amp; Coordination Layer · Node &gt;= 20 · MIT</div>
       <h1>Specifications humans own, and AI agents actually follow.</h1>
       <p class="hero-lead">
-        SpecLoom is a lightweight MBSE/Arcadia framework for AI-driven, human-controlled development — pairing Git-native Markdown + YAML specs, deterministic SHA-256 human handshakes, and minimal <code>context_pack</code> slices alongside your existing delivery tools, with zero native dependencies.
+        SpecLoom is an architecture governance and coordination layer for AI-native software engineering. It keeps Git-native specs, SHA-256 human handshakes, and minimal <code>context_pack</code> slices alongside your issue tracker.
       </p>
       <div class="cta-row">
         <a class="btn primary" href="./demo/">Explore Live Spec Demo →</a>
@@ -507,76 +592,178 @@
       </div>
     </section>
 
-    <!-- Live Dogfooding Showcase -->
-    <section aria-labelledby="demo-heading">
-      <h2 id="demo-heading">Explore SpecLoom's Own Specs Live</h2>
+    <!-- One Feature in 5 Minutes -->
+    <section id="example" aria-labelledby="example-heading">
+      <h2 id="example-heading">One Feature in 5 Minutes</h2>
       <p class="section-lead">
-        Every push to <code>main</code> runs SpecLoom against its own <code>.specloom/</code> specifications and publishes this interactive overview with real Vitest JUnit results.
-      </p>
-      <hr class="rule">
-      <div class="grid-3">
-        <a class="card" href="./demo/">
-          <span class="pill olive">Dogfooded Live</span>
-          <h3>Traceability &amp; JUnit Results</h3>
-          <p>Browse all 37 specifications across five Arcadia phases, inspect handshake status, explore matrix coverage, and view live CI JUnit pass/fail rollup.</p>
-          <span class="card-link">Open Overview →</span>
-        </a>
-        <a class="card" href="./demo/#architecture">
-          <span class="pill clay">Interactive C4</span>
-          <h3>C4 Architecture &amp; Trace flow</h3>
-          <p>Pan and zoom PCOMP and LCOMP diagrams, hover for executive summaries, click for deep-dive details, and step through functional chains with <code>Trace flow</code>.</p>
-          <span class="card-link">Open Architecture →</span>
-        </a>
-        <a class="card" href="./demo/#delivery">
-          <span class="pill">Multi-Team Ready</span>
-          <h3>Delivery Waves &amp; Decisions</h3>
-          <p>Inspect topological <code>depends_on</code> build waves, copy-ready <strong>Ready to Build in Parallel</strong> commands, and the open and resolved decisions log.</p>
-          <span class="card-link">Open Delivery →</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- Five Arcadia Phases -->
-    <section id="phases" aria-labelledby="phases-heading">
-      <h2 id="phases-heading">The Five Arcadia Phases</h2>
-      <p class="section-lead">
-        Clear separation between real-world intent, black-box behavior, logical design, physical modules, and executable test slices.
+        One small feature — <strong>&ldquo;Invite a teammate by email&rdquo;</strong> — across five short Markdown files.
       </p>
       <hr class="rule">
       <div class="phase-grid">
         <article class="phase-card">
-          <div class="phase-num">01 · OC</div>
-          <h3>Operational Capabilities</h3>
-          <p>Real-world actors, missions, scenarios, and Mission Acceptance Checks before choosing technology.</p>
-          <div class="phase-owner">Owner: Product Owner</div>
+          <div class="phase-head">
+            <span class="phase-num">1. Why</span>
+            <span class="phase-tag">oc_001</span>
+          </div>
+          <h3>Goal &amp; checks</h3>
+          <p>Admins invite teammates without DB edits. Three checks define done.</p>
+          <div class="phase-owner">Owner: Product</div>
         </article>
         <article class="phase-card">
-          <div class="phase-num">02 · SC</div>
-          <h3>System Capabilities</h3>
-          <p>Black-box behavior, external systems, business rules, quality constraints, and acceptance criteria.</p>
-          <div class="phase-owner">Owner: System Architect</div>
+          <div class="phase-head">
+            <span class="phase-num">2. What</span>
+            <span class="phase-tag">sc_001</span>
+          </div>
+          <h3>Contract &amp; rules</h3>
+          <p><code>POST /invites</code> checks roles and expires tokens in 24h. Lists <code>email_provider</code> as external.</p>
+          <div class="phase-owner">Owner: Architect</div>
         </article>
         <article class="phase-card">
-          <div class="phase-num">03 · LCOMP</div>
-          <h3>Logical Architecture</h3>
-          <p>Tech-agnostic <code>interface</code>, <code>controller</code>, and <code>storage</code> boundaries with symmetric exchanges.</p>
-          <div class="phase-owner">Owner: System Architect</div>
+          <div class="phase-head">
+            <span class="phase-num">3. Logical</span>
+            <span class="phase-tag">lcomp_001..003</span>
+          </div>
+          <h3>Clean roles</h3>
+          <p><code>invite_api</code> → <code>invite_service</code> → <code>invite_store</code>. No framework lock-in yet.</p>
+          <div class="phase-owner">Owner: Architect</div>
         </article>
         <article class="phase-card">
-          <div class="phase-num">04 · PCOMP</div>
-          <h3>Physical Architecture</h3>
-          <p>Concrete runtimes, interfaces, acyclic <code>depends_on</code>, and strictly disjoint <code>code_paths</code>.</p>
+          <div class="phase-head">
+            <span class="phase-num">4. Physical</span>
+            <span class="phase-tag">pcomp_001..003</span>
+          </div>
+          <h3>Code ownership</h3>
+          <p>Maps to <code>src/api</code>, <code>src/services</code>, and <code>src/db</code> with disjoint paths.</p>
           <div class="phase-owner">Owner: Developer</div>
         </article>
         <article class="phase-card">
-          <div class="phase-num">05 · FCHAIN</div>
-          <h3>Functional Chains</h3>
-          <p>BCE-validated Mermaid sequence diagrams, verification criteria, and mapped native <code>test_paths</code>.</p>
+          <div class="phase-head">
+            <span class="phase-num">5. Flow &amp; Tests</span>
+            <span class="phase-tag">fchain_001</span>
+          </div>
+          <h3>Verified slice</h3>
+          <p>Mermaid sequence diagram linked to <code>tests/invites.test.ts</code> and assertions.</p>
           <div class="phase-owner">Owner: Developer</div>
         </article>
       </div>
+      <p class="quiet-note">
+        Inspired by MBSE/Arcadia, kept to ~30-line Markdown files. Child files link upward via <code>realizes</code>; parent files stay untouched.
+      </p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill olive">Measured on This Repo</span>
+          <h3>Actual Context Token Savings</h3>
+          <p>Agents load only the slice they change.</p>
+          <table class="metric-table" aria-label="Measured context pack token comparison">
+            <tbody>
+              <tr>
+                <td>
+                  All 37 <code>.specloom/</code> files dumped
+                  <div class="metric-bar"><span style="width:100%"></span></div>
+                </td>
+                <td class="metric-num">~22,900 tok</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>specloom context fchain_003 --format md</code>
+                  <div class="metric-bar"><span class="olive" style="width:20%"></span></div>
+                </td>
+                <td class="metric-num">~4,650 tok<br><span class="fine-note">~80% smaller</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <code>specloom context pcomp_005 --format md</code>
+                  <div class="metric-bar"><span class="olive" style="width:16%"></span></div>
+                </td>
+                <td class="metric-num">~3,760 tok<br><span class="fine-note">~84% smaller</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="fine-note">
+            Savings are small on 5-spec repos and grow on larger codebases.
+          </p>
+        </article>
+
+        <article class="card">
+          <span class="pill clay">Brownfield Adoption</span>
+          <h3>Start on One Module</h3>
+          <p>Start on one existing directory without touching source code.</p>
+          <div class="snippet-wrap">
+            <pre class="snippet" id="cmd-onboard">npx specloom onboard src/billing tests/billing.test.ts --name billing</pre>
+            <button class="copy-btn" type="button" data-copy-target="cmd-onboard">Copy</button>
+          </div>
+          <p>
+            SpecLoom detects <code class="inline-code">runtime_stack</code>, infers <code class="inline-code">component_role</code>, and writes five draft files. Run <code class="inline-code">specloom impact --changed</code> to map git diffs back to specs.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Honest Fit & Limitations -->
+    <section id="fit" aria-labelledby="fit-heading">
+      <h2 id="fit-heading">When to Use SpecLoom</h2>
+      <p class="section-lead">
+        SpecLoom adds structure and review effort. Use it where complexity justifies it.
+      </p>
+      <hr class="rule">
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill rust">Skip SpecLoom If…</span>
+          <h3>Too Much Overhead for Small Work</h3>
+          <ul>
+            <li>You are building a small script, prototype, or single-file tool.</li>
+            <li>Your whole repo fits cleanly in one AI prompt.</li>
+            <li>You want a Jira or Linear replacement. SpecLoom governs architecture alongside your tracker.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="pill olive">Pays Off When…</span>
+          <h3>Multi-Session &amp; Team Scale</h3>
+          <ul>
+            <li>Multiple AI sessions or teammates work in one repo over weeks.</li>
+            <li>Parallel agents need disjoint <code class="inline-code">code_paths</code> and ordered build waves.</li>
+            <li>Humans must review and lock architecture boundaries with SHA-256 handshakes.</li>
+          </ul>
+        </article>
+      </div>
+
       <div class="callout">
-        <strong>One-way soft links + SHA-256 human handshakes:</strong> Child artifacts point up to parents via <code>realizes</code> — parent files never need reverse-link edits. Once a human reviews a phase, <code>specloom handshake</code> writes a canonical SHA-256 hash so any later silent edit shows up immediately as drift.
+        <h3>Current Limitations</h3>
+        <ul>
+          <li><strong>Review overhead:</strong> Five layers plus handshakes take review time. Keep files short (~25 lines) and skip optional Phase 3 draft chains on smaller repos.</li>
+          <li><strong>Deterministic checks only:</strong> SpecLoom validates schemas, links, BCE rules, and drift. It does not replace product judgment or automated tests.</li>
+          <li><strong>Self-hosted demo:</strong> The live <code>/demo/</code> below is SpecLoom specifying itself (37 specs, 32 tests).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Live Dogfooding Showcase -->
+    <section aria-labelledby="demo-heading">
+      <h2 id="demo-heading">Explore SpecLoom&rsquo;s Own Specs Live</h2>
+      <p class="section-lead">
+        Generated on every push to <code>main</code> from 37 <code>.specloom/</code> files and real Vitest JUnit output.
+      </p>
+      <hr class="rule">
+      <div class="grid-3">
+        <a class="card" href="./demo/">
+          <span class="pill olive">37 Specs · Live JUnit</span>
+          <h3>Traceability &amp; Test Rollup</h3>
+          <p>Inspect handshake status, coverage matrices, and CI JUnit pass/fail counts.</p>
+          <span class="card-link">Open Overview →</span>
+        </a>
+        <a class="card" href="./demo/#architecture">
+          <span class="pill clay">Interactive C4</span>
+          <h3>Architecture &amp; Trace flow</h3>
+          <p>Pan and zoom PCOMP/LCOMP diagrams. Step through chains with <code>Trace flow</code>.</p>
+          <span class="card-link">Open Architecture →</span>
+        </a>
+        <a class="card" href="./demo/#delivery">
+          <span class="pill">Build Coordination</span>
+          <h3>Delivery Waves &amp; Decisions</h3>
+          <p>View <code>depends_on</code> waves, parallel-ready commands, and resolved decisions.</p>
+          <span class="card-link">Open Delivery →</span>
+        </a>
       </div>
     </section>
 
@@ -584,36 +771,36 @@
     <section id="how-to-work" aria-labelledby="workflow-heading">
       <h2 id="workflow-heading">How to Work with SpecLoom</h2>
       <p class="section-lead">
-        A pragmatic loop designed for human accountability, small Git diffs, and focused AI coding sessions.
+        Humans own the boundaries. AI agents work inside bounded slices.
       </p>
       <hr class="rule">
       <div class="grid-2">
         <article class="card">
           <span class="step-num">1</span>
-          <h3>Start Greenfield or Brownfield</h3>
+          <h3>Initialize or Onboard</h3>
           <p>
-            Run <code class="inline-code">npx specloom init</code> to scaffold <code class="inline-code">.specloom/</code>, <code class="inline-code">overview.md</code>, schemas, skills, <code class="inline-code">AGENTS.md</code>, and the Copilot agent. On an existing repo, adopt one slice at a time with <code class="inline-code">npx specloom onboard src/billing --name billing</code> — SpecLoom detects <code class="inline-code">runtime_stack</code> from manifests and infers <code class="inline-code">component_role</code> without touching source files.
+            Run <code class="inline-code">npx specloom init</code> for greenfield projects. Use <code class="inline-code">npx specloom onboard &lt;paths&gt; --name &lt;slice&gt;</code> for existing code.
           </p>
         </article>
         <article class="card">
           <span class="step-num">2</span>
-          <h3>Propose → Review → Handshake</h3>
+          <h3>Propose → Check → Handshake</h3>
           <p>
-            Draft specs with your AI agent using the phase skills under <code class="inline-code">.agents/skills/</code>. Validate schemas, links, and BCE sequence rules with <code class="inline-code">specloom check</code> (add <code class="inline-code">--lint</code> for STE prose and token-budget advisories). When stakeholders agree, lock the baseline with <code class="inline-code">specloom handshake --phase oc</code>.
+            Draft specs with <code class="inline-code">.agents/skills/</code>. Run <code class="inline-code">specloom check --lint</code>. Lock reviewed baselines with <code class="inline-code">specloom handshake --phase oc</code>.
           </p>
         </article>
         <article class="card">
           <span class="step-num">3</span>
           <h3>Slice &amp; Build in Parallel</h3>
           <p>
-            Run <code class="inline-code">specloom status --progress</code> to see topological waves and copy-ready <strong>Ready to Build in Parallel</strong> commands. Give each agent a minimal read-only pack with <code class="inline-code">specloom context fchain_001 --format md</code> (watching reported <code class="inline-code">~N tokens</code>) and track coarse delivery state in <code class="inline-code">.specloom/progress.yaml</code>.
+            Run <code class="inline-code">specloom status --progress</code> for ready waves. Load <code class="inline-code">specloom context &lt;id&gt; --format md</code> and update <code class="inline-code">.specloom/progress.yaml</code>.
           </p>
         </article>
         <article class="card">
           <span class="step-num">4</span>
-          <h3>Verify Drift &amp; Share Anywhere</h3>
+          <h3>Verify Drift &amp; Share</h3>
           <p>
-            Before merging, run <code class="inline-code">specloom impact --changed</code> to map git diffs back to affected specs and test paths. Pass <code class="inline-code">--junit &lt;path&gt;</code> to <code class="inline-code">status</code> or <code class="inline-code">export</code> for live pass/fail test rollup, and generate a single standalone offline overview with <code class="inline-code">specloom export --format html</code>.
+            Run <code class="inline-code">specloom impact --changed</code> before merging. Export reports with <code class="inline-code">specloom export --format html --junit &lt;path&gt;</code>.
           </p>
         </article>
       </div>
@@ -623,26 +810,26 @@
     <section id="integrations" aria-labelledby="integrations-heading">
       <h2 id="integrations-heading">Native IDE &amp; MCP Integrations</h2>
       <p class="section-lead">
-        Works natively in your editor with zero server setup, or connects via a thin stateless stdio MCP server for structured tool calls.
+        Use repo files directly, or attach the stateless stdio MCP server.
       </p>
       <hr class="rule">
       <div class="grid-2">
         <article class="card">
           <span class="pill olive">Zero-Config Discovery</span>
-          <h3>AGENTS.md, Portable Skills &amp; Copilot Agent</h3>
+          <h3>AGENTS.md, Skills &amp; Copilot Agent</h3>
           <p>
-            <code class="inline-code">specloom init</code> scaffolds and <code class="inline-code">specloom upgrade</code> refreshes three standard discovery surfaces without touching your <code class="inline-code">.specloom/</code> specs:
+            <code class="inline-code">init</code> creates and <code class="inline-code">upgrade</code> refreshes three agent surfaces:
           </p>
           <p>
-            • <code class="inline-code">AGENTS.md</code> — always-on workflow block read by Cursor, Codex, VS Code / Copilot, Claude Code, and Antigravity.<br>
-            • <code class="inline-code">.agents/skills/specloom_*/SKILL.md</code> — six focused phase and orchestrator skills loaded on demand.<br>
-            • <code class="inline-code">.github/agents/specloom.agent.md</code> — custom agent persona for VS Code / GitHub Copilot's agent picker.
+            • <code class="inline-code">AGENTS.md</code> — always-on workflow guide.<br>
+            • <code class="inline-code">.agents/skills/specloom_*/SKILL.md</code> — six phase skills.<br>
+            • <code class="inline-code">.github/agents/specloom.agent.md</code> — Copilot custom agent.
           </p>
         </article>
         <article class="card">
           <span class="pill clay">Stateless Stdio MCP</span>
           <h3><code>specloom-mcp</code> (9 Lock-Free Tools)</h3>
-          <p>Safe for concurrent calls from parallel agents across Cursor, Claude Desktop, Gemini CLI, and Antigravity:</p>
+          <p>Zero native DBs or lock files. Safe for parallel agents.</p>
           <div class="tool-list">
             <span class="tool-chip">specloom_init</span>
             <span class="tool-chip">specloom_status</span>
