@@ -2,7 +2,9 @@
 
 SpecLoom is an MBSE/Arcadia specification, traceability, and context-pack engine for human engineers and AI coding agents.
 
-It replaces scattered requirements spreadsheets and heavyweight task backlogs with Git-native Markdown + YAML specifications, deterministic SHA-256 human handshakes, and surgical `context_pack` slices.
+It is a lightweight framework for AI-driven, human-controlled development — giving teams and coding agents Git-native Markdown + YAML specifications, deterministic SHA-256 human handshakes, and surgical `context_pack` slices alongside existing delivery trackers.
+
+**Website & Live Interactive Demo:** [kpruntov.github.io/SpecLoom](https://kpruntov.github.io/SpecLoom/) · [Explore SpecLoom's Own Specs Live](https://kpruntov.github.io/SpecLoom/demo/)
 
 ---
 

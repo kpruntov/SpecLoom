@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpecLoom — MBSE/Arcadia Specs for Humans and AI Agents</title>
+<meta name="description" content="Git-native Markdown + YAML specifications, SHA-256 human handshakes, C4 Architecture views, and surgical context packs for AI coding agents.">
+<style>
+  :root {
+    --ivory: #FAF9F5;
+    --slate: #141413;
+    --clay: #D97757;
+    --clay-dark: #B85A3B;
+    --oat: #E3DACC;
+    --olive: #788C5D;
+    --rust: #B04A3F;
+    --gray-100: #F0EEE6;
+    --gray-300: #D1CFC5;
+    --gray-500: #87867F;
+    --gray-700: #3D3D3A;
+    --white: #FFFFFF;
+    --serif: ui-serif, Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --border: 1.5px solid var(--gray-300);
+    --radius-panel: 14px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--ivory);
+    color: var(--slate);
+    font-family: var(--sans);
+    font-size: 15.5px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; }
+  code, pre { font-family: var(--mono); }
+
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* ---------- nav ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(250, 249, 245, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--gray-300);
+  }
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 0;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 600;
+    text-decoration: none;
+    letter-spacing: -0.01em;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--clay);
+    display: inline-block;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nav-pill {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-decoration: none;
+    color: var(--gray-700);
+    background: var(--white);
+    border: var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+  .nav-pill:hover {
+    border-color: var(--clay);
+    color: var(--clay-dark);
+  }
+  .nav-pill.accent {
+    background: var(--slate);
+    border-color: var(--slate);
+    color: var(--ivory);
+  }
+  .nav-pill.accent:hover {
+    background: var(--clay-dark);
+    border-color: var(--clay-dark);
+    color: var(--white);
+  }
+
+  /* ---------- hero ---------- */
+  .hero {
+    padding: 68px 0 48px;
+  }
+  .eyebrow {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gray-700);
+    background: var(--gray-100);
+    border: var(--border);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 18px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(36px, 5vw, 54px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin: 0 0 18px;
+    max-width: 780px;
+  }
+  .hero-lead {
+    font-size: 17px;
+    color: var(--gray-700);
+    max-width: 680px;
+    margin: 0 0 28px;
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    font-family: var(--sans);
+    font-size: 14.5px;
+    font-weight: 500;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: var(--border);
+    background: var(--white);
+    color: var(--slate);
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+  .btn:hover {
+    border-color: var(--clay);
+    color: var(--clay-dark);
+    transform: translateY(-1px);
+  }
+  .btn.primary {
+    background: var(--slate);
+    border-color: var(--slate);
+    color: var(--ivory);
+  }
+  .btn.primary:hover {
+    background: var(--clay-dark);
+    border-color: var(--clay-dark);
+    color: var(--white);
+  }
+
+  .cmd-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--slate);
+    color: var(--ivory);
+    border-radius: 12px;
+    padding: 11px 14px 11px 16px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .cmd-prefix { color: var(--clay); user-select: none; }
+  .copy-btn {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid rgba(250, 249, 245, 0.28);
+    background: rgba(250, 249, 245, 0.08);
+    color: var(--ivory);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy-btn:hover {
+    background: var(--clay);
+    border-color: var(--clay);
+    color: var(--white);
+  }
+  .copy-btn.copied {
+    background: var(--olive);
+    border-color: var(--olive);
+    color: var(--white);
+  }
+
+  /* ---------- sections ---------- */
+  section {
+    padding: 40px 0;
+    scroll-margin-top: 72px;
+  }
+  h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 30px;
+    letter-spacing: -0.015em;
+    margin: 0 0 6px;
+  }
+  .section-lead {
+    color: var(--gray-500);
+    font-size: 15px;
+    max-width: 720px;
+    margin: 0 0 22px;
+  }
+  hr.rule {
+    border: none;
+    border-top: 1px solid var(--gray-300);
+    margin: 0 0 22px;
+  }
+
+  /* ---------- showcase cards ---------- */
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  a.card {
+    text-decoration: none;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  a.card:hover {
+    border-color: var(--clay);
+    transform: translateY(-2px);
+  }
+  .card h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 20px;
+    margin: 0;
+    line-height: 1.25;
+  }
+  .card p {
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--gray-700);
+  }
+  .card-link {
+    margin-top: auto;
+    padding-top: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--clay-dark);
+  }
+  .pill {
+    display: inline-block;
+    width: fit-content;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--gray-100);
+    border: 1px solid var(--gray-300);
+    color: var(--gray-700);
+  }
+  .pill.olive {
+    color: var(--olive);
+    border-color: var(--olive);
+    background: rgba(120, 140, 93, 0.10);
+  }
+  .pill.clay {
+    color: var(--clay-dark);
+    border-color: var(--clay);
+    background: rgba(217, 119, 87, 0.12);
+  }
+
+  /* ---------- five phases ---------- */
+  .phase-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .phase-card {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .phase-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--clay-dark);
+    letter-spacing: 0.06em;
+  }
+  .phase-card h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 17px;
+    margin: 0;
+    line-height: 1.25;
+  }
+  .phase-card p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--gray-700);
+    line-height: 1.48;
+  }
+  .phase-owner {
+    margin-top: auto;
+    padding-top: 6px;
+    border-top: 1px solid var(--gray-100);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--gray-500);
+  }
+  .callout {
+    background: var(--oat);
+    border: 1.5px solid #D3C6B2;
+    border-radius: var(--radius-panel);
+    padding: 15px 18px;
+    font-size: 14px;
+    color: var(--slate);
+  }
+  .callout code {
+    background: rgba(255, 255, 255, 0.68);
+    padding: 1px 5px;
+    border-radius: 5px;
+    font-size: 0.9em;
+  }
+
+  /* ---------- steps ---------- */
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--slate);
+    color: var(--ivory);
+    font-family: var(--mono);
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .inline-code {
+    background: var(--gray-100);
+    border: 1px solid var(--gray-300);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 0.87em;
+  }
+  pre.snippet {
+    margin: 6px 0 0;
+    background: var(--slate);
+    color: var(--ivory);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    position: relative;
+  }
+  .snippet-wrap {
+    position: relative;
+  }
+  .snippet-wrap .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+  .tool-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .tool-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--gray-100);
+    border: 1px solid var(--gray-300);
+    border-radius: 6px;
+    padding: 2px 7px;
+    color: var(--gray-700);
+  }
+
+  /* ---------- footer ---------- */
+  footer {
+    margin-top: 32px;
+    padding: 28px 0 48px;
+    border-top: 1px solid var(--gray-300);
+    color: var(--gray-500);
+    font-size: 13.5px;
+  }
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .footer-links a {
+    text-decoration: none;
+    color: var(--gray-700);
+  }
+  .footer-links a:hover {
+    color: var(--clay-dark);
+    text-decoration: underline;
+  }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 960px) {
+    .phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .hero { padding: 48px 0 32px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .phase-grid { grid-template-columns: 1fr; }
+    .topbar-inner { padding: 12px 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>SpecLoom</a>
+    <nav class="nav-links" aria-label="Primary navigation">
+      <a class="nav-pill" href="#phases">5 Phases</a>
+      <a class="nav-pill" href="#how-to-work">How to Work</a>
+      <a class="nav-pill" href="#integrations">Integrations</a>
+      <a class="nav-pill" href="https://github.com/kpruntov/SpecLoom">GitHub</a>
+      <a class="nav-pill accent" href="./demo/">Live Spec Demo →</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="container">
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="eyebrow">MBSE / Arcadia for AI Coding Agents · Node &gt;= 20 · MIT</div>
+      <h1>Specifications humans own, and AI agents actually follow.</h1>
+      <p class="hero-lead">
+        SpecLoom is a lightweight MBSE/Arcadia framework for AI-driven, human-controlled development — pairing Git-native Markdown + YAML specs, deterministic SHA-256 human handshakes, and minimal <code>context_pack</code> slices alongside your existing delivery tools, with zero native dependencies.
+      </p>
+      <div class="cta-row">
+        <a class="btn primary" href="./demo/">Explore Live Spec Demo →</a>
+        <a class="btn" href="./demo/#architecture">C4 Architecture</a>
+        <a class="btn" href="./demo/#delivery">Delivery Waves</a>
+        <a class="btn" href="https://github.com/kpruntov/SpecLoom">GitHub</a>
+      </div>
+      <div class="cmd-box" role="group" aria-label="Quick init command">
+        <span class="cmd-prefix">$</span>
+        <code id="cmd-init">npx specloom init</code>
+        <button class="copy-btn" type="button" data-copy-target="cmd-init">Copy</button>
+      </div>
+    </section>
+
+    <!-- Live Dogfooding Showcase -->
+    <section aria-labelledby="demo-heading">
+      <h2 id="demo-heading">Explore SpecLoom's Own Specs Live</h2>
+      <p class="section-lead">
+        Every push to <code>main</code> runs SpecLoom against its own <code>.specloom/</code> specifications and publishes this interactive overview with real Vitest JUnit results.
+      </p>
+      <hr class="rule">
+      <div class="grid-3">
+        <a class="card" href="./demo/">
+          <span class="pill olive">Dogfooded Live</span>
+          <h3>Traceability &amp; JUnit Results</h3>
+          <p>Browse all 37 specifications across five Arcadia phases, inspect handshake status, explore matrix coverage, and view live CI JUnit pass/fail rollup.</p>
+          <span class="card-link">Open Overview →</span>
+        </a>
+        <a class="card" href="./demo/#architecture">
+          <span class="pill clay">Interactive C4</span>
+          <h3>C4 Architecture &amp; Trace flow</h3>
+          <p>Pan and zoom PCOMP and LCOMP diagrams, hover for executive summaries, click for deep-dive details, and step through functional chains with <code>Trace flow</code>.</p>
+          <span class="card-link">Open Architecture →</span>
+        </a>
+        <a class="card" href="./demo/#delivery">
+          <span class="pill">Multi-Team Ready</span>
+          <h3>Delivery Waves &amp; Decisions</h3>
+          <p>Inspect topological <code>depends_on</code> build waves, copy-ready <strong>Ready to Build in Parallel</strong> commands, and the open and resolved decisions log.</p>
+          <span class="card-link">Open Delivery →</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Five Arcadia Phases -->
+    <section id="phases" aria-labelledby="phases-heading">
+      <h2 id="phases-heading">The Five Arcadia Phases</h2>
+      <p class="section-lead">
+        Clear separation between real-world intent, black-box behavior, logical design, physical modules, and executable test slices.
+      </p>
+      <hr class="rule">
+      <div class="phase-grid">
+        <article class="phase-card">
+          <div class="phase-num">01 · OC</div>
+          <h3>Operational Capabilities</h3>
+          <p>Real-world actors, missions, scenarios, and Mission Acceptance Checks before choosing technology.</p>
+          <div class="phase-owner">Owner: Product Owner</div>
+        </article>
+        <article class="phase-card">
+          <div class="phase-num">02 · SC</div>
+          <h3>System Capabilities</h3>
+          <p>Black-box behavior, external systems, business rules, quality constraints, and acceptance criteria.</p>
+          <div class="phase-owner">Owner: System Architect</div>
+        </article>
+        <article class="phase-card">
+          <div class="phase-num">03 · LCOMP</div>
+          <h3>Logical Architecture</h3>
+          <p>Tech-agnostic <code>interface</code>, <code>controller</code>, and <code>storage</code> boundaries with symmetric exchanges.</p>
+          <div class="phase-owner">Owner: System Architect</div>
+        </article>
+        <article class="phase-card">
+          <div class="phase-num">04 · PCOMP</div>
+          <h3>Physical Architecture</h3>
+          <p>Concrete runtimes, interfaces, acyclic <code>depends_on</code>, and strictly disjoint <code>code_paths</code>.</p>
+          <div class="phase-owner">Owner: Developer</div>
+        </article>
+        <article class="phase-card">
+          <div class="phase-num">05 · FCHAIN</div>
+          <h3>Functional Chains</h3>
+          <p>BCE-validated Mermaid sequence diagrams, verification criteria, and mapped native <code>test_paths</code>.</p>
+          <div class="phase-owner">Owner: Developer</div>
+        </article>
+      </div>
+      <div class="callout">
+        <strong>One-way soft links + SHA-256 human handshakes:</strong> Child artifacts point up to parents via <code>realizes</code> — parent files never need reverse-link edits. Once a human reviews a phase, <code>specloom handshake</code> writes a canonical SHA-256 hash so any later silent edit shows up immediately as drift.
+      </div>
+    </section>
+
+    <!-- How to Work with SpecLoom -->
+    <section id="how-to-work" aria-labelledby="workflow-heading">
+      <h2 id="workflow-heading">How to Work with SpecLoom</h2>
+      <p class="section-lead">
+        A pragmatic loop designed for human accountability, small Git diffs, and focused AI coding sessions.
+      </p>
+      <hr class="rule">
+      <div class="grid-2">
+        <article class="card">
+          <span class="step-num">1</span>
+          <h3>Start Greenfield or Brownfield</h3>
+          <p>
+            Run <code class="inline-code">npx specloom init</code> to scaffold <code class="inline-code">.specloom/</code>, <code class="inline-code">overview.md</code>, schemas, skills, <code class="inline-code">AGENTS.md</code>, and the Copilot agent. On an existing repo, adopt one slice at a time with <code class="inline-code">npx specloom onboard src/billing --name billing</code> — SpecLoom detects <code class="inline-code">runtime_stack</code> from manifests and infers <code class="inline-code">component_role</code> without touching source files.
+          </p>
+        </article>
+        <article class="card">
+          <span class="step-num">2</span>
+          <h3>Propose → Review → Handshake</h3>
+          <p>
+            Draft specs with your AI agent using the phase skills under <code class="inline-code">.agents/skills/</code>. Validate schemas, links, and BCE sequence rules with <code class="inline-code">specloom check</code> (add <code class="inline-code">--lint</code> for STE prose and token-budget advisories). When stakeholders agree, lock the baseline with <code class="inline-code">specloom handshake --phase oc</code>.
+          </p>
+        </article>
+        <article class="card">
+          <span class="step-num">3</span>
+          <h3>Slice &amp; Build in Parallel</h3>
+          <p>
+            Run <code class="inline-code">specloom status --progress</code> to see topological waves and copy-ready <strong>Ready to Build in Parallel</strong> commands. Give each agent a minimal read-only pack with <code class="inline-code">specloom context fchain_001 --format md</code> (watching reported <code class="inline-code">~N tokens</code>) and track coarse delivery state in <code class="inline-code">.specloom/progress.yaml</code>.
+          </p>
+        </article>
+        <article class="card">
+          <span class="step-num">4</span>
+          <h3>Verify Drift &amp; Share Anywhere</h3>
+          <p>
+            Before merging, run <code class="inline-code">specloom impact --changed</code> to map git diffs back to affected specs and test paths. Pass <code class="inline-code">--junit &lt;path&gt;</code> to <code class="inline-code">status</code> or <code class="inline-code">export</code> for live pass/fail test rollup, and generate a single standalone offline overview with <code class="inline-code">specloom export --format html</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Native IDE & MCP Integrations -->
+    <section id="integrations" aria-labelledby="integrations-heading">
+      <h2 id="integrations-heading">Native IDE &amp; MCP Integrations</h2>
+      <p class="section-lead">
+        Works natively in your editor with zero server setup, or connects via a thin stateless stdio MCP server for structured tool calls.
+      </p>
+      <hr class="rule">
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill olive">Zero-Config Discovery</span>
+          <h3>AGENTS.md, Portable Skills &amp; Copilot Agent</h3>
+          <p>
+            <code class="inline-code">specloom init</code> scaffolds and <code class="inline-code">specloom upgrade</code> refreshes three standard discovery surfaces without touching your <code class="inline-code">.specloom/</code> specs:
+          </p>
+          <p>
+            • <code class="inline-code">AGENTS.md</code> — always-on workflow block read by Cursor, Codex, VS Code / Copilot, Claude Code, and Antigravity.<br>
+            • <code class="inline-code">.agents/skills/specloom_*/SKILL.md</code> — six focused phase and orchestrator skills loaded on demand.<br>
+            • <code class="inline-code">.github/agents/specloom.agent.md</code> — custom agent persona for VS Code / GitHub Copilot's agent picker.
+          </p>
+        </article>
+        <article class="card">
+          <span class="pill clay">Stateless Stdio MCP</span>
+          <h3><code>specloom-mcp</code> (9 Lock-Free Tools)</h3>
+          <p>Safe for concurrent calls from parallel agents across Cursor, Claude Desktop, Gemini CLI, and Antigravity:</p>
+          <div class="tool-list">
+            <span class="tool-chip">specloom_init</span>
+            <span class="tool-chip">specloom_status</span>
+            <span class="tool-chip">specloom_check</span>
+            <span class="tool-chip">specloom_context</span>
+            <span class="tool-chip">specloom_impact</span>
+            <span class="tool-chip">specloom_handshake</span>
+            <span class="tool-chip">specloom_export</span>
+            <span class="tool-chip">specloom_onboard</span>
+            <span class="tool-chip">specloom_upgrade</span>
+          </div>
+          <div class="snippet-wrap">
+            <pre class="snippet" id="mcp-config">{
+  "mcpServers": {
+    "specloom": {
+      "command": "npx",
+      "args": ["-y", "-p", "specloom", "specloom-mcp", "--dir", "/path/to/repo"]
+    }
+  }
+}</pre>
+            <button class="copy-btn" type="button" data-copy-target="mcp-config">Copy</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>SpecLoom · MIT License · Pure Node.js ESM (&gt;= 20)</span>
+    <nav class="footer-links" aria-label="Documentation links">
+      <a href="./demo/">Live Spec Demo</a>
+      <a href="https://github.com/kpruntov/SpecLoom/blob/main/docs/quickstart.md">Quickstart Guide</a>
+      <a href="https://github.com/kpruntov/SpecLoom/blob/main/docs/cli_and_mcp_reference.md">CLI &amp; MCP Reference</a>
+      <a href="https://github.com/kpruntov/SpecLoom/blob/main/docs/methodology_and_skills.md">Methodology &amp; Skills</a>
+      <a href="https://github.com/kpruntov/SpecLoom/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://www.npmjs.com/package/specloom">npm</a>
+      <a href="https://github.com/kpruntov/SpecLoom">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target_id = btn.getAttribute('data-copy-target');
+      const el = target_id ? document.getElementById(target_id) : null;
+      if (!el) return;
+      const text = (el.textContent || '').trim();
+      const orig = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1600);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+    });
+  });
+</script>
+</body>
+</html>
