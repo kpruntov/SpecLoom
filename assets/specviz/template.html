@@ -1574,7 +1574,7 @@ function renderDelivery() {
   const pcompMap = new Map(dp.physical_components.map((p) => [p.id, p]));
   for (const w of dp.waves) {
     const implInWave = w.pcomp_ids.filter((pid) => pcompMap.get(pid)?.state === 'implemented').length;
-    const waveBox = h('details', { class: 'rows delivery-group', open: true },
+    const waveBox = h('details', { class: 'rows delivery-group', open: false },
       h('summary', { class: 'delivery-group-head' },
         h('span', {}, h('span', { class: 'delivery-chev' }), `Wave ${w.wave}`),
         h('span', {}, `${implInWave}/${w.pcomp_ids.length} implemented`)));
@@ -1594,7 +1594,7 @@ function renderDelivery() {
     host.append(waveBox);
   }
   if (dp.functional_chains.length) {
-    const chainBox = h('details', { class: 'rows delivery-group', open: true },
+    const chainBox = h('details', { class: 'rows delivery-group', open: false },
       h('summary', { class: 'delivery-group-head' },
         h('span', {}, h('span', { class: 'delivery-chev' }), 'Functional chains (verification)'),
         h('span', {}, `${dp.fchain_counts.verified}/${dp.functional_chains.length} verified`)));

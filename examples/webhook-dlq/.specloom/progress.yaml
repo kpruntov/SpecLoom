@@ -1,0 +1,15 @@
+pcomp_001:
+  state: implemented
+  note: Gateway facade implemented in src/gateway.ts
+pcomp_002:
+  state: implemented
+  note: Signing, retries, and DLQ replay guard in src/orchestrator.ts
+pcomp_003:
+  state: implemented
+  note: In-memory job store in src/store.ts
+fchain_001:
+  state: verified
+  note: Covered by tests/fchain_001_delivery.test.ts
+fchain_002:
+  state: verified
+  note: Covered by tests/fchain_002_retry_dlq.test.ts

@@ -30,7 +30,14 @@ jobs:
         run: npm run build
 
       - name: Run unit and integration tests
-        run: npm test
+        run: npx vitest run --reporter=junit --outputFile=.tmp/junit.xml
 
       - name: Run strict SpecLoom validation
-        run: node dist/interfaces/cli.js check --strict
+        run: node dist/interfaces/cli.js check --strict --junit .tmp/junit.xml
+
+      - name: Verify examples (tests and strict SpecLoom checks)
+        run: |
+          npx vitest run --root examples/agent-firewall --reporter=junit --outputFile=../../.tmp/junit-agent-firewall.xml
+          node dist/interfaces/cli.js --dir examples/agent-firewall check --strict --junit ../../.tmp/junit-agent-firewall.xml
+          npx vitest run --root examples/webhook-dlq --reporter=junit --outputFile=../../.tmp/junit-webhook-dlq.xml
+          node dist/interfaces/cli.js --dir examples/webhook-dlq check --strict --junit ../../.tmp/junit-webhook-dlq.xml

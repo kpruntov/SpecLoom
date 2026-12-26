@@ -886,37 +886,46 @@
         <ul>
           <li><strong>Review overhead:</strong> Five layers plus handshakes take review time. Keep files short (~25 lines) and skip optional Phase 3 draft chains on smaller repos.</li>
           <li><strong>Deterministic checks only:</strong> SpecLoom validates schemas, links, BCE rules, and drift. It does not replace product judgment or automated tests.</li>
-          <li><strong>Self-hosted demo:</strong> The live <code>/demo/</code> below is SpecLoom specifying itself (37 specs, 32 tests).</li>
+          <li><strong>Small example scale:</strong> Live demos cover SpecLoom (37 specs) and two ~200-line services with real tests.</li>
         </ul>
       </div>
     </section>
 
-    <!-- Live Dogfooding Showcase -->
+    <!-- Live Interactive Specs Showcase -->
     <section aria-labelledby="demo-heading">
-      <h2 id="demo-heading">Explore SpecLoom&rsquo;s Own Specs Live</h2>
+      <h2 id="demo-heading">Explore Live Interactive Specs</h2>
       <p class="section-lead">
-        Generated on every push to <code>main</code> from 37 <code>.specloom/</code> files and real JUnit XML output (standard report from Vitest, pytest, Go, Rust, etc. — zero Java/JVM needed).
+        Full SpecLoom exports rebuilt on every push to <code>main</code> with real JUnit XML test results (Vitest, pytest, Go, Rust — zero Java/JVM needed). Click any artifact inside a demo to read its spec and mapped code.
       </p>
       <hr class="rule">
       <div class="grid-3">
-        <a class="card" href="./demo/">
-          <span class="pill olive">37 Specs · Live JUnit</span>
-          <h3>Traceability &amp; Test Rollup</h3>
-          <p>Inspect handshake status, coverage matrices, and CI JUnit pass/fail counts.</p>
-          <span class="card-link">Open Overview →</span>
-        </a>
-        <a class="card" href="./demo/#architecture">
-          <span class="pill clay">Interactive C4</span>
-          <h3>Architecture &amp; Trace flow</h3>
-          <p>Pan and zoom PCOMP/LCOMP diagrams. Step through chains with <code>Trace flow</code>.</p>
-          <span class="card-link">Open Architecture →</span>
-        </a>
-        <a class="card" href="./demo/#delivery">
-          <span class="pill">Build Coordination</span>
-          <h3>Delivery Waves &amp; Decisions</h3>
-          <p>View <code>depends_on</code> waves, parallel-ready commands, and resolved decisions.</p>
-          <span class="card-link">Open Delivery →</span>
-        </a>
+        <article class="card">
+          <span class="pill olive">37 Specs · 35 Tests</span>
+          <h3>SpecLoom Itself</h3>
+          <p>SpecLoom specifying its own CLI, MCP server, graph, and exporter. Full traceability, C4, and delivery waves.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+            <a class="card-link" style="margin:0;padding:0;" href="./demo/">Open Live Specs →</a>
+            <a class="card-link" style="margin:0;padding:0;color:var(--gray-700);" href="./demo/#architecture">C4 Map</a>
+          </div>
+        </article>
+        <article class="card">
+          <span class="pill clay">11 Specs · ~185 LOC TS</span>
+          <h3>AI Agent Tool-Call &amp; Budget Firewall</h3>
+          <p>Blocks denylisted tools and risky arguments. Enforces per-session token/USD caps with an audit log.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+            <a class="card-link" style="margin:0;padding:0;" href="./examples/agent-firewall/">Open Live Specs →</a>
+            <a class="card-link" style="margin:0;padding:0;color:var(--gray-700);" href="https://github.com/kpruntov/SpecLoom/tree/main/examples/agent-firewall">Source Code</a>
+          </div>
+        </article>
+        <article class="card">
+          <span class="pill">11 Specs · ~215 LOC TS</span>
+          <h3>Webhook Delivery + Idempotency &amp; DLQ</h3>
+          <p>HMAC-SHA256 signing, duplicate suppression, exponential backoff retries, and guarded dead-letter replay.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:auto;padding-top:6px;">
+            <a class="card-link" style="margin:0;padding:0;" href="./examples/webhook-dlq/">Open Live Specs →</a>
+            <a class="card-link" style="margin:0;padding:0;color:var(--gray-700);" href="https://github.com/kpruntov/SpecLoom/tree/main/examples/webhook-dlq">Source Code</a>
+          </div>
+        </article>
       </div>
     </section>
 

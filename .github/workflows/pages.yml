@@ -35,7 +35,10 @@ jobs:
         run: npm run build
 
       - name: Run tests with JUnit report
-        run: npx vitest run --reporter=junit --outputFile=.tmp/junit.xml
+        run: |
+          npx vitest run --reporter=junit --outputFile=.tmp/junit.xml
+          npx vitest run --root examples/agent-firewall --reporter=junit --outputFile=../../.tmp/junit-agent-firewall.xml
+          npx vitest run --root examples/webhook-dlq --reporter=junit --outputFile=../../.tmp/junit-webhook-dlq.xml
 
       - name: Assemble Pages artifact
         run: |
@@ -43,6 +46,8 @@ jobs:
           cp site/index.html _site/index.html
           touch _site/.nojekyll
           node dist/interfaces/cli.js export --format html --split-vendor --junit .tmp/junit.xml --out _site/demo/index.html
+          node dist/interfaces/cli.js --dir examples/agent-firewall export --format html --split-vendor --junit ../../.tmp/junit-agent-firewall.xml --out ../../_site/examples/agent-firewall/index.html
+          node dist/interfaces/cli.js --dir examples/webhook-dlq export --format html --split-vendor --junit ../../.tmp/junit-webhook-dlq.xml --out ../../_site/examples/webhook-dlq/index.html
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

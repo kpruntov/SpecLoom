@@ -4,7 +4,7 @@ SpecLoom is an **architecture governance and coordination layer for AI-native so
 
 It pairs Git-native Markdown + YAML specifications, deterministic SHA-256 human handshakes, and surgical `context_pack` slices alongside your existing delivery trackers (Jira, Linear, GitHub Issues), using a lightweight five-phase structure inspired by MBSE/Arcadia.
 
-**Website & Live Interactive Demo:** [kpruntov.github.io/SpecLoom](https://kpruntov.github.io/SpecLoom/) · [Explore SpecLoom's Own Specs Live](https://kpruntov.github.io/SpecLoom/demo/)
+**Website & Live Interactive Demos:** [kpruntov.github.io/SpecLoom](https://kpruntov.github.io/SpecLoom/) · [SpecLoom Itself](https://kpruntov.github.io/SpecLoom/demo/) · [Agent Firewall](https://kpruntov.github.io/SpecLoom/examples/agent-firewall/) · [Webhook DLQ](https://kpruntov.github.io/SpecLoom/examples/webhook-dlq/)
 
 ---
 

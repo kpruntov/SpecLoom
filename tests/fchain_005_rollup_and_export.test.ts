@@ -698,7 +698,8 @@ fchain_001:
     expect(html).not.toContain('id="tab-faq"');
     expect(html).toContain('flag ${n.deliveryState}');
     expect(html).toContain('Collapse all');
-    expect(html).toContain("'details', { class: 'rows delivery-group', open: true }");
+    expect(html).toContain("'details', { class: 'rows delivery-group', open: false }");
+    expect(html).not.toContain("'details', { class: 'rows delivery-group', open: true }");
     expect(html).toContain("'Implementation'");
     expect(html).toContain("'Verification'");
     expect(html).not.toContain('of ${n.checks.length} ticked');

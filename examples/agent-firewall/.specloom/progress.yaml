@@ -1,0 +1,15 @@
+pcomp_001:
+  state: implemented
+  note: Gateway facade implemented in src/gateway.ts
+pcomp_002:
+  state: implemented
+  note: Deterministic policy and budget rules in src/policy_engine.ts
+pcomp_003:
+  state: implemented
+  note: In-memory session store in src/session_store.ts
+fchain_001:
+  state: verified
+  note: Covered by tests/fchain_001_tool_policy.test.ts
+fchain_002:
+  state: verified
+  note: Covered by tests/fchain_002_budget_cap.test.ts
