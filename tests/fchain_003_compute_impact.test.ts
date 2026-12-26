@@ -144,5 +144,25 @@ Risks.
 
     const changed = list_git_changed_files(git_root);
     expect(changed).toEqual(['tracked.ts', 'untracked.ts']);
+
+    const junit_file = join(git_root, 'junit.xml');
+    writeFileSync(
+      junit_file,
+      '<testsuite name="tests/fchain_003_compute_impact.test.ts" tests="2"><testcase classname="fc003" name="a" file="tests/fchain_003_compute_impact.test.ts"/><testcase classname="fc003" name="b" file="tests/fchain_003_compute_impact.test.ts"/></testsuite>',
+      'utf8',
+    );
+    const md_res = execute_mcp_tool('specloom_impact', {
+      dir: repo_root,
+      files: ['src/controllers/graph_controller.ts', 'README.md'],
+      format: 'md',
+      junit_path: junit_file,
+    });
+    expect(md_res.is_error).toBe(false);
+    expect(md_res.text).toContain('<!-- specloom-pr-impact -->');
+    expect(md_res.text).toContain('### SpecLoom PR Impact');
+    expect(md_res.text).toContain('`pcomp_005`');
+    expect(md_res.text).toContain('`fchain_003`');
+    expect(md_res.text).toContain('`passed`');
+    expect(md_res.text).toContain('2/2');
   });
 });

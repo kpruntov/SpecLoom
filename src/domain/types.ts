@@ -177,6 +177,8 @@ export interface coverage_gap {
   message: string;
 }
 
+export type harness_target = 'claude' | 'cursor' | 'copilot' | 'all';
+
 export interface validation_report {
   ok: boolean;
   strict: boolean;
@@ -188,6 +190,8 @@ export interface validation_report {
   draft_ids: string[];
   drift_ids: string[];
   phase_counts: Record<string, Record<handshake_status, number>>;
+  junit_summary?: junit_summary;
+  junit_results?: junit_chain_result[];
 }
 
 export interface handshake_result {

@@ -22,6 +22,7 @@ System Capabilities translate agreed `operational_capability` artifacts into **w
 - **One-Way Soft Links:** Reference parent Operational Capabilities (`oc_XXX`) via `realizes`. Never edit parent `oc_*` files to add reverse links.
 - **Black-Box Guardrail:** Describe external behavior, contracts, and constraints only—do NOT design internal logical components, physical modules, or code layouts here.
 - **Open Decisions Log:** Record unresolved choices in optional `open_decisions` (`id`, `owner`, `text`). When settled, add `resolution` and optional `resolved_at` instead of deleting the entry.
+- **Challenge Before Drafting:** Do not blindly accept vague prompts. Surface 2–3 concrete edge cases, failure modes, or boundary risks before proposing a handshake, and log unresolved choices in `open_decisions`.
 
 ## 3. Execution Procedure (Propose -> Refine -> Handshake)
 1. **Inspect Upstream OCs:** Read all `.specloom/01_operational_capabilities/oc_*.md` files (confirming Phase 1 is handshaked, or flagging any unagreed drafts).

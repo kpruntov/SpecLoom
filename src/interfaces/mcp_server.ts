@@ -26,12 +26,38 @@ import {
 import {
   handshake_artifacts,
   init_workspace,
+  parse_all_artifacts,
   upgrade_workspace,
   valid_phase_help_text,
   validate_workspace,
 } from '../controllers/validation_controller.js';
-import { type export_format } from '../domain/types.js';
+import { evaluate_junit_results } from '../controllers/viz_graph_builder.js';
+import {
+  type export_format,
+  type harness_target,
+  type junit_chain_result,
+  type junit_summary,
+} from '../domain/types.js';
 import { resolve_package_root } from '../storage/workspace_store.js';
+import {
+  format_file_impact_markdown,
+  format_impact_markdown,
+} from './formatters.js';
+
+function evaluate_workspace_junit(
+  workspace_root: string,
+  junit_path?: string,
+): { junit_results?: junit_chain_result[]; junit_summary?: junit_summary } {
+  if (!junit_path) return {};
+  const chains = parse_all_artifacts(workspace_root)
+    .filter((a) => !a.parse_error && a.type === 'functional_chain')
+    .map((a) => ({ id: a.id, test_paths: a.frontmatter.test_paths ?? [] }));
+  const evaluated = evaluate_junit_results(workspace_root, junit_path, chains);
+  return {
+    junit_results: [...evaluated.by_chain.values()],
+    junit_summary: evaluated.summary,
+  };
+}
 
 function read_package_version(): string {
   try {
@@ -49,7 +75,14 @@ export const mcp_tool_definitions = [
     description: 'Scaffold .specloom/ phase directories, schemas, and portable skills',
     inputSchema: {
       type: 'object',
-      properties: { dir: { type: 'string' } },
+      properties: {
+        dir: { type: 'string' },
+        harness: {
+          type: 'array',
+          items: { type: 'string', enum: ['claude', 'cursor', 'copilot', 'all'] },
+          description: 'Optional IDE harness adapters to scaffold',
+        },
+      },
     },
   },
   {
@@ -61,7 +94,7 @@ export const mcp_tool_definitions = [
         dir: { type: 'string' },
         junit_path: {
           type: 'string',
-          description: 'Optional JUnit XML test report path for pass/fail chain verification results',
+          description: 'Optional standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.)',
         },
       },
     },
@@ -78,6 +111,11 @@ export const mcp_tool_definitions = [
           type: 'boolean',
           description:
             'Run non-blocking STE language, criteria count (3-5), and .specloom/terms.yaml glossary checks',
+        },
+        junit_path: {
+          type: 'string',
+          description:
+            'Optional standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.); fails strict mode on failed or 0-case chains',
         },
       },
     },
@@ -116,6 +154,15 @@ export const mcp_tool_definitions = [
         base: {
           type: 'string',
           description: 'Optional git base ref for diff when changed=true',
+        },
+        format: {
+          type: 'string',
+          enum: ['json', 'md'],
+          description: 'Output format: json (default) or PR-ready Markdown (md)',
+        },
+        junit_path: {
+          type: 'string',
+          description: 'Optional standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.) for Markdown output',
         },
       },
     },
@@ -176,7 +223,14 @@ export const mcp_tool_definitions = [
     description: 'Refresh bundled schemas and portable skills without touching .specloom/ specs',
     inputSchema: {
       type: 'object',
-      properties: { dir: { type: 'string' } },
+      properties: {
+        dir: { type: 'string' },
+        harness: {
+          type: 'array',
+          items: { type: 'string', enum: ['claude', 'cursor', 'copilot', 'all'] },
+          description: 'Optional IDE harness adapters to refresh',
+        },
+      },
     },
   },
 ];
@@ -193,19 +247,30 @@ export function execute_mcp_tool(
 
   try {
     if (tool_name === 'specloom_init') {
-      const result = init_workspace(workspace_root);
+      const harness = Array.isArray(args.harness)
+        ? (args.harness.map(String) as harness_target[])
+        : undefined;
+      const result = init_workspace(workspace_root, { harness });
       return { text: JSON.stringify(result, null, 2), is_error: false };
     }
     if (tool_name === 'specloom_upgrade') {
-      const result = upgrade_workspace(workspace_root);
+      const harness = Array.isArray(args.harness)
+        ? (args.harness.map(String) as harness_target[])
+        : undefined;
+      const result = upgrade_workspace(workspace_root, { harness });
       return { text: JSON.stringify(result, null, 2), is_error: false };
     }
     if (tool_name === 'specloom_check') {
+      const junit_path =
+        typeof args.junit_path === 'string' && args.junit_path ? args.junit_path : undefined;
       const coverage_gaps = compute_coverage_gaps(workspace_root);
+      const junit = evaluate_workspace_junit(workspace_root, junit_path);
       const report = validate_workspace(workspace_root, {
         strict: args.strict === true,
         coverage_gaps,
         lint: args.lint === true,
+        junit_results: junit.junit_results,
+        junit_summary: junit.junit_summary,
       });
       return { text: JSON.stringify(report, null, 2), is_error: !report.ok };
     }
@@ -239,6 +304,9 @@ export function execute_mcp_tool(
     if (tool_name === 'specloom_impact') {
       const arg_files = Array.isArray(args.files) ? args.files.map(String) : [];
       const use_changed = args.changed === true;
+      const use_md = args.format === 'md';
+      const junit_path =
+        typeof args.junit_path === 'string' && args.junit_path ? args.junit_path : undefined;
       if (use_changed || arg_files.length > 0) {
         const base_ref = typeof args.base === 'string' && args.base ? args.base : undefined;
         const files = [
@@ -246,12 +314,27 @@ export function execute_mcp_tool(
           ...arg_files,
         ];
         const file_impact = compute_files_impact(workspace_root, files);
+        if (use_md) {
+          const junit = evaluate_workspace_junit(workspace_root, junit_path);
+          const drift_ids = validate_workspace(workspace_root).drift_ids;
+          return {
+            text: format_file_impact_markdown(file_impact, {
+              drift_ids,
+              junit_results: junit.junit_results,
+              junit_summary: junit.junit_summary,
+            }),
+            is_error: false,
+          };
+        }
         return { text: JSON.stringify(file_impact, null, 2), is_error: false };
       }
       const id = String(args.id ?? '');
       if (!id) throw new Error('Provide "id", "files", or "changed: true"');
       const impact = compute_impact(workspace_root, id);
-      return { text: JSON.stringify(impact, null, 2), is_error: false };
+      return {
+        text: use_md ? format_impact_markdown(impact) : JSON.stringify(impact, null, 2),
+        is_error: false,
+      };
     }
     if (tool_name === 'specloom_handshake') {
       const result = handshake_artifacts(workspace_root, {

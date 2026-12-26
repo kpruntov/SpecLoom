@@ -6,6 +6,7 @@ import {
   type handshake_result,
   type impact_report,
   type init_result,
+  type junit_chain_result,
   type junit_summary,
   type onboard_result,
   type open_decision_record,
@@ -43,6 +44,10 @@ export function format_validation_report(report: validation_report): string {
   lines.push(`  Advisories: ${report.advisories.length}`);
   if (report.lint_warnings.length > 0) {
     lines.push(`  Lint warnings (advisory): ${report.lint_warnings.length}`);
+  }
+  if (report.junit_summary) {
+    lines.push('');
+    lines.push(...format_junit_summary_lines(report.junit_summary));
   }
 
   if (report.errors.length > 0) {
@@ -308,6 +313,22 @@ export function format_impact_report(impact: impact_report): string {
   ].join('\n');
 }
 
+export function format_impact_markdown(impact: impact_report): string {
+  const fmt_list = (items: string[]) =>
+    items.length > 0 ? items.map((i) => `\`${i}\``).join(', ') : 'none';
+  return [
+    `### SpecLoom Impact: \`${impact.target_id}\` (${impact.target_type})`,
+    '',
+    '| Dimension | Artifacts / Paths |',
+    '| :--- | :--- |',
+    `| Upstream | ${fmt_list(impact.upstream)} |`,
+    `| Downstream | ${fmt_list(impact.downstream)} |`,
+    `| Code paths | ${fmt_list(impact.code_paths)} |`,
+    `| Test paths | ${fmt_list(impact.test_paths)} |`,
+    `| Optional @spec mentions | ${fmt_list(impact.optional_code_mentions)} |`,
+  ].join('\n');
+}
+
 export function format_file_impact_report(report: file_impact_report): string {
   const fmt = (items: string[]) => (items.length > 0 ? items.join(', ') : 'none');
   return [
@@ -321,6 +342,68 @@ export function format_file_impact_report(report: file_impact_report): string {
     `  Optional @spec mentions: ${fmt(report.optional_code_mentions)}`,
     `  Unmapped files: ${fmt(report.unmapped_files)}`,
   ].join('\n');
+}
+
+/**
+ * Formats reverse changed-file impact as a PR-ready Markdown table with a stable comment marker.
+ */
+export function format_file_impact_markdown(
+  report: file_impact_report,
+  options: {
+    drift_ids?: string[];
+    junit_results?: junit_chain_result[];
+    junit_summary?: junit_summary;
+  } = {},
+): string {
+  const fmt_list = (items: string[]) =>
+    items.length > 0 ? items.map((i) => `\`${i}\``).join(', ') : 'none';
+  const lines: string[] = [
+    '<!-- specloom-pr-impact -->',
+    '### SpecLoom PR Impact',
+    '',
+    '| Category | Items |',
+    '| :--- | :--- |',
+    `| Changed files (${report.changed_files.length}) | ${fmt_list(report.changed_files)} |`,
+    `| Owning modules (\`pcomp\`) | ${fmt_list(report.owning_pcomps)} |`,
+    `| Affected chains (\`fchain\`) | ${fmt_list(report.affected_fchains)} |`,
+    `| Upstream contracts | ${fmt_list(report.upstream_contracts)} |`,
+    `| Recommended tests | ${fmt_list(report.recommended_test_paths)} |`,
+    `| Unmapped files | ${fmt_list(report.unmapped_files)} |`,
+  ];
+
+  if (options.drift_ids !== undefined) {
+    lines.push('');
+    lines.push(
+      options.drift_ids.length === 0
+        ? '**Baseline:** All specs agreed (0 modified since handshake).'
+        : `**Modified since handshake (${options.drift_ids.length}):** ${fmt_list(options.drift_ids)}`,
+    );
+  }
+
+  if (options.junit_summary) {
+    const js = options.junit_summary;
+    lines.push('');
+    lines.push(
+      `**Test Results (JUnit XML: \`${js.file}\`):** ${js.passed_chains} passed, ${js.failed_chains} failed, ${js.skipped_chains} skipped, ${js.not_run_chains} not_run (${js.passed_cases}/${js.total_cases} cases passed).`,
+    );
+  }
+
+  if (options.junit_results && options.junit_results.length > 0) {
+    const affected_set = new Set(report.affected_fchains);
+    const chosen =
+      affected_set.size > 0
+        ? options.junit_results.filter((r) => affected_set.has(r.fchain_id))
+        : options.junit_results;
+    const rows = chosen.length > 0 ? chosen : options.junit_results;
+    lines.push('');
+    lines.push('| Functional Chain | Status | Cases |');
+    lines.push('| :--- | :--- | :--- |');
+    for (const row of rows) {
+      lines.push(`| \`${row.fchain_id}\` | \`${row.status}\` | ${row.passed}/${row.total} |`);
+    }
+  }
+
+  return lines.join('\n');
 }
 
 export function format_handshake_result(result: handshake_result): string {

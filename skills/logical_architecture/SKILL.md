@@ -26,6 +26,7 @@ Logical Architecture decomposes agreed `system_capability` artifacts into cohesi
 - **Symmetric Exchanges:** Keep `exchanges_with` symmetric across communicating `lcomp_*` pairs and align them with logical functional chain interactions.
 - **Tech-Agnostic Guardrail:** Do NOT name specific npm packages, frameworks, CLI libraries, or concrete storage engines here.
 - **Open Decisions Log:** Record unresolved choices in optional `open_decisions` (`id`, `owner`, `text`). When settled, add `resolution` and optional `resolved_at` instead of deleting the entry.
+- **Challenge Before Drafting:** Do not blindly accept vague prompts. Surface 2–3 concrete edge cases, failure modes, or boundary risks before proposing a handshake, and log unresolved choices in `open_decisions`.
 
 ## 3. Execution Procedure (Propose -> Optional Draft Chains -> Handshake)
 1. **Inspect Upstream SCs:** Read all `.specloom/02_system_capabilities/sc_*.md` files.

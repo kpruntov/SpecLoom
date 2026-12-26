@@ -541,6 +541,59 @@
   }
 
   /* ---------- responsive ---------- */
+  .compare-wrap {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    overflow-x: auto;
+  }
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  .compare-table th,
+  .compare-table td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--gray-100);
+    vertical-align: top;
+  }
+  .compare-table thead th {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--gray-500);
+    background: var(--ivory);
+    border-bottom: 1.5px solid var(--gray-300);
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table tr.is-specloom { background: rgba(217, 119, 87, 0.05); }
+  .svg-preview-card {
+    background: var(--white);
+    border: var(--border);
+    border-radius: var(--radius-panel);
+    padding: 18px 20px;
+    margin-top: 22px;
+  }
+  .svg-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .svg-preview-card svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 10px;
+    background: var(--ivory);
+    border: 1px solid var(--gray-300);
+  }
+
   @media (max-width: 960px) {
     .phase-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-3 { grid-template-columns: 1fr; }
@@ -560,6 +613,7 @@
     <a class="brand" href="#top"><span class="brand-dot" aria-hidden="true"></span>SpecLoom</a>
     <nav class="nav-links" aria-label="Primary navigation">
       <a class="nav-pill" href="#example">5-Minute Example</a>
+      <a class="nav-pill" href="#compare">Compare</a>
       <a class="nav-pill" href="#fit">Honest Fit</a>
       <a class="nav-pill" href="#how-to-work">How to Work</a>
       <a class="nav-pill" href="#integrations">Integrations</a>
@@ -589,6 +643,58 @@
         <span class="cmd-prefix">$</span>
         <code id="cmd-init">npx specloom init</code>
         <button class="copy-btn" type="button" data-copy-target="cmd-init">Copy</button>
+      </div>
+
+      <div class="svg-preview-card">
+        <div class="svg-preview-head">
+          <span class="pill clay">Interactive C4 + Trace flow Preview</span>
+          <a class="card-link" style="margin:0;padding:0;" href="./demo/#architecture">Open interactive C4 &amp; Trace flow →</a>
+        </div>
+        <svg viewBox="0 0 880 190" role="img" aria-label="Miniature C4 architecture and Trace flow schematic showing human_operator calling pcomp_001 CLI, pcomp_005 Graph, and pcomp_003 Store">
+          <defs>
+            <marker id="arrow-hot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97757"/>
+            </marker>
+            <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#87867F"/>
+            </marker>
+          </defs>
+          <!-- System Boundary -->
+          <rect x="195" y="18" width="510" height="154" rx="14" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="212" y="37" font-family="ui-monospace, monospace" font-size="10.5" fill="#87867F" letter-spacing="0.06em">SPECLOOM SYSTEM BOUNDARY (PCOMP)</text>
+          <!-- Actor -->
+          <rect x="24" y="64" width="128" height="68" rx="10" fill="#F0EEE6" stroke="#87867F" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="88" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#87867F">ACTOR</text>
+          <text x="88" y="108" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#141413">human_operator</text>
+          <!-- pcomp_001 -->
+          <rect x="218" y="60" width="136" height="76" rx="10" fill="#FDF3EE" stroke="#D97757" stroke-width="2"/>
+          <text x="286" y="82" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#8A3F25">INTERFACE</text>
+          <text x="286" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#141413">pcomp_001 CLI</text>
+          <text x="286" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#3D3D3A">cli_impact --md</text>
+          <!-- pcomp_005 -->
+          <rect x="388" y="60" width="142" height="76" rx="10" fill="#F4F4F2" stroke="#141413" stroke-width="1.8"/>
+          <text x="459" y="82" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#3D3D3A">CONTROLLER</text>
+          <text x="459" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#141413">pcomp_005 Graph</text>
+          <text x="459" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#3D3D3A">compute_files_impact</text>
+          <!-- pcomp_003 -->
+          <rect x="562" y="60" width="124" height="76" rx="10" fill="#F1F5EC" stroke="#788C5D" stroke-width="1.8"/>
+          <text x="624" y="82" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#4A5B36">STORAGE</text>
+          <text x="624" y="101" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#141413">pcomp_003 Store</text>
+          <text x="624" y="119" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#3D3D3A">.specloom/*.md</text>
+          <!-- External / CI -->
+          <rect x="742" y="64" width="114" height="68" rx="10" fill="#F0EEE6" stroke="#141413" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="799" y="88" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#3D3D3A">CI REPORT</text>
+          <text x="799" y="108" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#141413">junit.xml</text>
+          <!-- Trace flow arrows -->
+          <line x1="152" y1="98" x2="213" y2="98" stroke="#D97757" stroke-width="2.5" marker-end="url(#arrow-hot)"/>
+          <line x1="354" y1="98" x2="383" y2="98" stroke="#D97757" stroke-width="2.5" marker-end="url(#arrow-hot)"/>
+          <line x1="530" y1="98" x2="557" y2="98" stroke="#D97757" stroke-width="2.5" marker-end="url(#arrow-hot)"/>
+          <line x1="742" y1="98" x2="691" y2="98" stroke="#87867F" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-muted)"/>
+          <!-- Step badges -->
+          <circle cx="182" cy="80" r="9" fill="#D97757"/><text x="182" y="83.5" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#FFFFFF">1</text>
+          <circle cx="371" cy="80" r="9" fill="#D97757"/><text x="371" y="83.5" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#FFFFFF">2</text>
+          <circle cx="546" cy="80" r="9" fill="#D97757"/><text x="546" y="83.5" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" font-weight="700" fill="#FFFFFF">3</text>
+        </svg>
       </div>
     </section>
 
@@ -700,6 +806,53 @@
       </div>
     </section>
 
+    <!-- Honest Comparison -->
+    <section id="compare" aria-labelledby="compare-heading">
+      <h2 id="compare-heading">How SpecLoom Compares</h2>
+      <p class="section-lead">
+        Pick the lightest tool that fits your repo. Each tool solves a different layer.
+      </p>
+      <hr class="rule">
+      <div class="compare-wrap">
+        <table class="compare-table" aria-label="Comparison of spec-driven development tools">
+          <thead>
+            <tr>
+              <th>Tool</th>
+              <th>Strength</th>
+              <th>Trade-off</th>
+              <th>Best Fit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="is-specloom">
+              <td><strong>SpecLoom</strong></td>
+              <td>Deterministic graph, BCE checks, SHA-256 handshakes, C4 + <code>Trace flow</code>, <code>~80%</code> smaller context slices, PR impact comments, JUnit XML gate</td>
+              <td>Higher upfront review cost than loose Markdown templates</td>
+              <td>Multi-session or parallel-agent repos needing locked architecture boundaries</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Spec Kit</strong></td>
+              <td>Fast greenfield slash commands across many coding agents</td>
+              <td>Prompt-only specs drift without graph or path enforcement</td>
+              <td>Lightweight feature prompts on smaller greenfield projects</td>
+            </tr>
+            <tr>
+              <td><strong>OpenSpec</strong></td>
+              <td>Clean per-change delta folders for existing codebases</td>
+              <td>No built-in C4 visualization, BCE checks, or disjoint path guard</td>
+              <td>Teams that only want simple brownfield change deltas</td>
+            </tr>
+            <tr>
+              <td><strong>BMAD Method</strong></td>
+              <td>Rich multi-persona agile planning (PM, Architect, QA)</td>
+              <td>Heavy prompt ceremony and token cost per feature</td>
+              <td>Solo builders or teams wanting full simulated agile roles upfront</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Honest Fit & Limitations -->
     <section id="fit" aria-labelledby="fit-heading">
       <h2 id="fit-heading">When to Use SpecLoom</h2>
@@ -742,7 +895,7 @@
     <section aria-labelledby="demo-heading">
       <h2 id="demo-heading">Explore SpecLoom&rsquo;s Own Specs Live</h2>
       <p class="section-lead">
-        Generated on every push to <code>main</code> from 37 <code>.specloom/</code> files and real Vitest JUnit output.
+        Generated on every push to <code>main</code> from 37 <code>.specloom/</code> files and real JUnit XML output (standard report from Vitest, pytest, Go, Rust, etc. — zero Java/JVM needed).
       </p>
       <hr class="rule">
       <div class="grid-3">
@@ -800,7 +953,7 @@
           <span class="step-num">4</span>
           <h3>Verify Drift &amp; Share</h3>
           <p>
-            Run <code class="inline-code">specloom impact --changed</code> before merging. Export reports with <code class="inline-code">specloom export --format html --junit &lt;path&gt;</code>.
+            Run <code class="inline-code">specloom impact --changed --format md</code> before merging. Check tests with <code class="inline-code">specloom check --strict --junit &lt;path&gt;</code> (Vitest, pytest, Go, Rust XML).
           </p>
         </article>
       </div>
@@ -816,14 +969,15 @@
       <div class="grid-2">
         <article class="card">
           <span class="pill olive">Zero-Config Discovery</span>
-          <h3>AGENTS.md, Skills &amp; Copilot Agent</h3>
+          <h3>AGENTS.md, Skills &amp; Harness Adapters</h3>
           <p>
-            <code class="inline-code">init</code> creates and <code class="inline-code">upgrade</code> refreshes three agent surfaces:
+            <code class="inline-code">init</code> creates and <code class="inline-code">upgrade</code> refreshes native agent files:
           </p>
           <p>
             • <code class="inline-code">AGENTS.md</code> — always-on workflow guide.<br>
             • <code class="inline-code">.agents/skills/specloom_*/SKILL.md</code> — six phase skills.<br>
-            • <code class="inline-code">.github/agents/specloom.agent.md</code> — Copilot custom agent.
+            • <code class="inline-code">.github/agents/specloom.agent.md</code> — Copilot custom agent.<br>
+            • Optional <code class="inline-code">--harness claude|cursor|copilot|all</code> — thin <code class="inline-code">/specloom-draft</code>, <code class="inline-code">/specloom-slice</code>, and <code class="inline-code">/specloom-impact</code> wrappers.
           </p>
         </article>
         <article class="card">

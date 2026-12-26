@@ -25,16 +25,25 @@ import {
 import {
   handshake_artifacts,
   init_workspace,
+  parse_all_artifacts,
   upgrade_workspace,
   valid_phase_help_text,
   validate_workspace,
 } from '../controllers/validation_controller.js';
-import { type export_format } from '../domain/types.js';
+import { evaluate_junit_results } from '../controllers/viz_graph_builder.js';
+import {
+  type export_format,
+  type harness_target,
+  type junit_chain_result,
+  type junit_summary,
+} from '../domain/types.js';
 import { resolve_package_root } from '../storage/workspace_store.js';
 import {
   format_export_result,
+  format_file_impact_markdown,
   format_file_impact_report,
   format_handshake_result,
+  format_impact_markdown,
   format_impact_report,
   format_init_result,
   format_onboard_result,
@@ -42,6 +51,31 @@ import {
   format_upgrade_result,
   format_validation_report,
 } from './formatters.js';
+
+function parse_harness_option(raw?: string | string[]): harness_target[] | undefined {
+  if (!raw) return undefined;
+  const list = Array.isArray(raw) ? raw : [raw];
+  const parsed = list
+    .flatMap((entry) => entry.split(','))
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean) as harness_target[];
+  return parsed.length > 0 ? parsed : undefined;
+}
+
+function evaluate_workspace_junit(
+  workspace_root: string,
+  junit_path?: string,
+): { junit_results?: junit_chain_result[]; junit_summary?: junit_summary } {
+  if (!junit_path) return {};
+  const chains = parse_all_artifacts(workspace_root)
+    .filter((a) => !a.parse_error && a.type === 'functional_chain')
+    .map((a) => ({ id: a.id, test_paths: a.frontmatter.test_paths ?? [] }));
+  const evaluated = evaluate_junit_results(workspace_root, junit_path, chains);
+  return {
+    junit_results: [...evaluated.by_chain.values()],
+    junit_summary: evaluated.summary,
+  };
+}
 
 function read_package_version(): string {
   try {
@@ -101,16 +135,28 @@ export function create_cli_program(): Command {
   program
     .command('init')
     .description('Scaffold .specloom/ phase directories, schemas, and portable skills')
-    .action(() => {
-      const result = init_workspace(get_workspace_root(program));
+    .option(
+      '--harness <targets>',
+      'Optional IDE harness adapters: claude, cursor, copilot, or all (comma-separated)',
+    )
+    .action((cmd_opts: { harness?: string }) => {
+      const result = init_workspace(get_workspace_root(program), {
+        harness: parse_harness_option(cmd_opts.harness),
+      });
       console.log(is_json_mode(program) ? JSON.stringify(result, null, 2) : format_init_result(result));
     });
 
   program
     .command('upgrade')
     .description('Refresh bundled schemas and portable skills without touching .specloom/ specs')
-    .action(() => {
-      const result = upgrade_workspace(get_workspace_root(program));
+    .option(
+      '--harness <targets>',
+      'Optional IDE harness adapters: claude, cursor, copilot, or all (comma-separated)',
+    )
+    .action((cmd_opts: { harness?: string }) => {
+      const result = upgrade_workspace(get_workspace_root(program), {
+        harness: parse_harness_option(cmd_opts.harness),
+      });
       console.log(is_json_mode(program) ? JSON.stringify(result, null, 2) : format_upgrade_result(result));
     });
 
@@ -122,13 +168,20 @@ export function create_cli_program(): Command {
       '--lint',
       'Run non-blocking STE language (<=25 words), criteria count (3-5), and .specloom/terms.yaml glossary checks',
     )
-    .action((cmd_opts: { strict?: boolean; lint?: boolean }) => {
+    .option(
+      '--junit <path>',
+      'Standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.); fails --strict on failed or 0-case chains',
+    )
+    .action((cmd_opts: { strict?: boolean; lint?: boolean; junit?: string }) => {
       const workspace_root = get_workspace_root(program);
       const coverage_gaps = compute_coverage_gaps(workspace_root);
+      const junit = evaluate_workspace_junit(workspace_root, cmd_opts.junit);
       const report = validate_workspace(workspace_root, {
         strict: cmd_opts.strict === true,
         coverage_gaps,
         lint: cmd_opts.lint === true,
+        junit_results: junit.junit_results,
+        junit_summary: junit.junit_summary,
       });
       console.log(
         is_json_mode(program) ? JSON.stringify(report, null, 2) : format_validation_report(report),
@@ -148,7 +201,10 @@ export function create_cli_program(): Command {
       '--progress',
       'Show topological depends_on build waves, file presence, and .specloom/progress.yaml delivery state',
     )
-    .option('--junit <path>', 'Ingest a JUnit XML test report to show pass/fail chain results')
+    .option(
+      '--junit <path>',
+      'Standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.) for pass/fail chain results',
+    )
     .action((cmd_opts: { decisions?: boolean; progress?: boolean; junit?: string }) => {
       const workspace_root = get_workspace_root(program);
       const coverage_gaps = compute_coverage_gaps(workspace_root);
@@ -203,14 +259,20 @@ export function create_cli_program(): Command {
       '--changed [base]',
       'Compute reverse impact from git changed files (optionally diffed against <base>)',
     )
+    .option('--format <format>', 'Output format: text or md', 'text')
+    .option(
+      '--junit <path>',
+      'Standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.) for Markdown impact output',
+    )
     .action(
       (
         id: string | undefined,
-        cmd_opts: { files?: string[]; changed?: boolean | string },
+        cmd_opts: { files?: string[]; changed?: boolean | string; format?: string; junit?: string },
       ) => {
         const workspace_root = get_workspace_root(program);
         const use_changed = cmd_opts.changed !== undefined && cmd_opts.changed !== false;
         const has_files = Array.isArray(cmd_opts.files) && cmd_opts.files.length > 0;
+        const use_md = cmd_opts.format === 'md' && !is_json_mode(program);
         if (use_changed || has_files) {
           const base_ref = typeof cmd_opts.changed === 'string' ? cmd_opts.changed : undefined;
           const files = [
@@ -218,6 +280,18 @@ export function create_cli_program(): Command {
             ...(has_files ? cmd_opts.files! : []),
           ];
           const file_impact = compute_files_impact(workspace_root, files);
+          if (use_md) {
+            const junit = evaluate_workspace_junit(workspace_root, cmd_opts.junit);
+            const drift_ids = validate_workspace(workspace_root).drift_ids;
+            console.log(
+              format_file_impact_markdown(file_impact, {
+                drift_ids,
+                junit_results: junit.junit_results,
+                junit_summary: junit.junit_summary,
+              }),
+            );
+            return;
+          }
           console.log(
             is_json_mode(program)
               ? JSON.stringify(file_impact, null, 2)
@@ -229,6 +303,10 @@ export function create_cli_program(): Command {
           throw new Error('Provide an artifact ID, --files <paths...>, or --changed [base]');
         }
         const impact = compute_impact(workspace_root, id);
+        if (use_md) {
+          console.log(format_impact_markdown(impact));
+          return;
+        }
         console.log(is_json_mode(program) ? JSON.stringify(impact, null, 2) : format_impact_report(impact));
       },
     );
@@ -285,7 +363,10 @@ export function create_cli_program(): Command {
     .option('--out <path>', 'Relative output file path (or output directory for --format all)')
     .option('--json-out <path>', 'Relative JSON graph output path (for json or all)')
     .option('--split-vendor', 'Write sibling vendor/ assets instead of a single standalone HTML file')
-    .option('--junit <path>', 'Ingest a JUnit XML test report into Markdown, JSON, and HTML exports')
+    .option(
+      '--junit <path>',
+      'Standard JUnit XML test report (Vitest, pytest, Go, Rust, etc.) for Markdown, JSON, and HTML exports',
+    )
     .action(
       (cmd_opts: {
         format: string;

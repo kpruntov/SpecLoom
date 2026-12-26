@@ -11,7 +11,10 @@ import {
   type fchain_delivery_state,
   type handshake_result,
   type handshake_status,
+  type harness_target,
   type init_result,
+  type junit_chain_result,
+  type junit_summary,
   type parsed_artifact,
   type pcomp_delivery_state,
   phase_alias_map,
@@ -537,17 +540,130 @@ function to_prefixed_skill_content(skill_dir: string, content: string): string {
 }
 
 const github_agent_rel_path = '.github/agents/specloom.agent.md';
+const valid_harness_targets = new Set<harness_target>(['claude', 'cursor', 'copilot', 'all']);
+
+interface slash_command_spec {
+  slug: string;
+  description: string;
+  body: string;
+}
+
+function build_slash_commands(): slash_command_spec[] {
+  return [
+    {
+      slug: 'specloom-draft',
+      description: 'Draft or refine a SpecLoom phase artifact and halt for human handshake.',
+      body: `Read \`AGENTS.md\` and the matching skill under \`.agents/skills/specloom_*/SKILL.md\` before editing specs.
+
+1. Inspect existing \`.specloom/\` artifacts and \`.specloom/overview.md\`.
+2. **Challenge Before Drafting:** Surface 2–3 concrete edge cases, failure modes, or boundary risks before finalizing drafts. Record unresolved choices in \`open_decisions\`.
+3. Write or update Markdown + YAML files using strict \`snake_case\` IDs and ASD-STE100 prose.
+4. Run \`specloom check --lint\` and summarize the drafted files.
+5. **Halt for explicit human confirmation** before running \`specloom handshake\`.`,
+    },
+    {
+      slug: 'specloom-slice',
+      description: 'Implement and test one unblocked SpecLoom vertical slice safely.',
+      body: `Read \`AGENTS.md\` and \`.agents/skills/specloom_orchestrator/SKILL.md\`.
+
+1. Run \`specloom status --progress\` to pick an unblocked \`pcomp_*\` or \`fchain_*\` slice.
+2. Load minimal context with \`specloom context <id> --format md\` (watch reported \`~N tokens\`).
+3. Edit only owned \`code_paths\` and write or update tests in \`test_paths\`.
+4. Run native tests and \`specloom check\` (pass \`--junit <path>\` when JUnit XML output exists).
+5. Update \`.specloom/progress.yaml\` directly for \`pcomp_*\` / \`fchain_*\` state and notes.`,
+    },
+    {
+      slug: 'specloom-impact',
+      description: 'Check reverse code-to-spec impact, drift, and lint before merging.',
+      body: `Read \`AGENTS.md\`.
+
+1. Run \`specloom impact --changed --format md\` (or pass \`--files <paths...>\` / \`--junit <path>\`).
+2. Run \`specloom check --lint\` to catch drift, broken links, or slice token budget advisories.
+3. Report affected \`pcomp_*\`, \`fchain_*\`, \`test_paths\`, upstream contracts, and any un-handshaked drift.`,
+    },
+  ];
+}
+
+function resolve_harness_targets(
+  workspace_root: string,
+  requested?: harness_target[],
+): Set<'claude' | 'cursor' | 'copilot'> {
+  const resolved = new Set<'claude' | 'cursor' | 'copilot'>();
+
+  if (requested) {
+    for (const raw_target of requested) {
+      if (!valid_harness_targets.has(raw_target)) {
+        throw new Error(
+          `Invalid --harness target "${raw_target}". Valid values: claude, cursor, copilot, all`,
+        );
+      }
+      if (raw_target === 'all') {
+        resolved.add('claude');
+        resolved.add('cursor');
+        resolved.add('copilot');
+      } else {
+        resolved.add(raw_target);
+      }
+    }
+  }
+
+  if (existsSync(join(workspace_root, '.claude'))) resolved.add('claude');
+  if (existsSync(join(workspace_root, '.cursor'))) resolved.add('cursor');
+  if (existsSync(join(workspace_root, '.github', 'prompts'))) resolved.add('copilot');
+
+  return resolved;
+}
+
+function build_harness_files(
+  targets: Set<'claude' | 'cursor' | 'copilot'>,
+): { rel_path: string; content: string }[] {
+  const files: { rel_path: string; content: string }[] = [];
+  const commands = build_slash_commands();
+
+  if (targets.has('claude')) {
+    for (const cmd of commands) {
+      files.push({
+        rel_path: `.claude/commands/${cmd.slug}.md`,
+        content: `---\ndescription: ${cmd.description}\n---\n\n${cmd.body}\n`,
+      });
+    }
+  }
+
+  if (targets.has('cursor')) {
+    files.push({
+      rel_path: '.cursor/rules/specloom.mdc',
+      content: `---\ndescription: SpecLoom architecture governance and workflow rules\nalwaysApply: true\n---\n\nFollow \`AGENTS.md\` at the repository root for all SpecLoom work.\nLoad matching skills from \`.agents/skills/specloom_*/SKILL.md\` before authoring phase specs or coordinating parallel slices.\nNever run \`specloom handshake\` without explicit human confirmation.\n`,
+    });
+    for (const cmd of commands) {
+      files.push({
+        rel_path: `.cursor/commands/${cmd.slug}.md`,
+        content: `# ${cmd.slug}\n\n${cmd.description}\n\n${cmd.body}\n`,
+      });
+    }
+  }
+
+  if (targets.has('copilot')) {
+    for (const cmd of commands) {
+      files.push({
+        rel_path: `.github/prompts/${cmd.slug}.prompt.md`,
+        content: `---\nmode: agent\ndescription: ${cmd.description}\n---\n\n${cmd.body}\n`,
+      });
+    }
+  }
+
+  return files;
+}
 
 function build_agents_md_block(): string {
   return `${agents_start_marker}
 ## SpecLoom Specification & Delivery Workflow
 - **Source of truth:** Arcadia specs live in \`.specloom/\` (\`01_operational_capabilities\` .. \`05_functional_chains\`), with optional \`.specloom/overview.md\` and \`.specloom/progress.yaml\`.
 - **Inspect & slice first:** Run \`specloom status --progress\` for topological build waves and parallel-ready modules, then load minimal slice context with \`specloom context <id> --format md\` (check reported \`~N tokens\`).
-- **Reverse code-to-spec impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`) before editing or merging to inspect affected specs.
-- **Validate & verify:** Run \`specloom check\` before finishing any code or spec task (and \`specloom check --lint\` for STE prose and \`>8000\`-token slice budget advisories). Pass \`--junit <path>\` to \`status\` or \`export\` when JUnit XML results exist.
+- **Reverse code-to-spec impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`; add \`--format md\` for PR comments) before editing or merging to inspect affected specs.
+- **Validate & verify:** Run \`specloom check\` before finishing any code or spec task (and \`specloom check --lint\` for STE prose and \`>8000\`-token slice budget advisories). Pass \`--junit <path>\` (standard JUnit XML from Vitest, pytest, Go, Rust, etc.) to \`check --strict\`, \`status\`, or \`export\` when test reports exist.
 - **Human handshakes:** Never run \`specloom handshake\` without explicit human confirmation.
 - **Decisions & progress:** Record settled \`open_decisions\` with \`resolution\` (and optional \`resolved_at\`) instead of deleting them. Update \`.specloom/progress.yaml\` directly for modules (\`pcomp_*\`: \`not_started | in_progress | implemented\`) and automated chain tests (\`fchain_*\`: \`not_started | in_progress | verified\`).
-- **Native skills & Copilot agent:** Use \`.agents/skills/specloom_*/SKILL.md\` when authoring phase artifacts or coordinating parallel workers. VS Code / GitHub Copilot can also select \`.github/agents/specloom.agent.md\`.
+- **Native skills & adapters:** Use \`.agents/skills/specloom_*/SKILL.md\` when authoring phase artifacts or coordinating parallel workers. VS Code / GitHub Copilot can select \`.github/agents/specloom.agent.md\`, and \`specloom init/upgrade --harness claude|cursor|copilot|all\` adds thin slash-command wrappers.
 ${agents_end_marker}`;
 }
 
@@ -561,8 +677,8 @@ Follow \`AGENTS.md\` at the repository root as the primary workflow guide for Sp
 
 ## Core Rules
 - **Inspect & slice first:** Run \`specloom status --progress\` for build waves and parallel-ready modules, then load slice context with \`specloom context <id> --format md\` (watch reported \`~N tokens\`).
-- **Reverse impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`) to see which specs changed code affects.
-- **Validate & verify:** Run \`specloom check\` before finishing tasks, \`specloom check --lint\` for STE prose and \`>8000\`-token budget advisories, and pass \`--junit <path>\` to \`status\` or \`export\` when JUnit XML results exist.
+- **Reverse impact:** Run \`specloom impact --changed\` (or \`--files <paths...>\`; add \`--format md\` for PR comments) to see which specs changed code affects.
+- **Validate & verify:** Run \`specloom check\` before finishing tasks, \`specloom check --lint\` for STE prose and \`>8000\`-token budget advisories, and pass \`--junit <path>\` (standard JUnit XML from Vitest, pytest, Go, Rust, etc.) to \`check --strict\`, \`status\`, or \`export\`.
 - **Human handshakes:** Never run \`specloom handshake\` without explicit human confirmation.
 - **Decisions & progress:** Keep settled \`open_decisions\` by adding \`resolution\` (and optional \`resolved_at\`). Update \`.specloom/progress.yaml\` directly for \`pcomp_*\` and \`fchain_*\` status.
 
@@ -611,9 +727,14 @@ function upsert_agents_md(
 }
 
 /**
- * Initializes `.specloom/` phase folders, project overview, bundled schemas, native IDE skills, `AGENTS.md`, and `.github/agents/specloom.agent.md` idempotently.
+ * Initializes `.specloom/` phase folders, project overview, bundled schemas, native IDE skills,
+ * `AGENTS.md`, `.github/agents/specloom.agent.md`, and optional harness adapters idempotently.
  */
-export function init_workspace(workspace_root: string): init_result {
+export function init_workspace(
+  workspace_root: string,
+  options: { harness?: harness_target[] } = {},
+): init_result {
+  const harness_targets = resolve_harness_targets(workspace_root, options.harness);
   const specloom_dir = join(workspace_root, '.specloom');
   const created_dirs: string[] = [];
   const copied_files: string[] = [];
@@ -679,6 +800,16 @@ export function init_workspace(workspace_root: string): init_result {
     copied_files.push(github_agent_rel_path);
   }
 
+  for (const hfile of build_harness_files(harness_targets)) {
+    const abs_path = join(workspace_root, hfile.rel_path);
+    if (existsSync(abs_path)) {
+      skipped_files.push(hfile.rel_path);
+    } else {
+      write_spec_file(abs_path, hfile.content);
+      copied_files.push(hfile.rel_path);
+    }
+  }
+
   return {
     workspace_root,
     created_dirs,
@@ -688,9 +819,14 @@ export function init_workspace(workspace_root: string): init_result {
 }
 
 /**
- * Refreshes bundled schemas, native `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` specs.
+ * Refreshes bundled schemas, native `.agents/skills/`, `AGENTS.md`, `.github/agents/specloom.agent.md`,
+ * and requested or detected harness adapters without touching `.specloom/` specs.
  */
-export function upgrade_workspace(workspace_root: string): upgrade_result {
+export function upgrade_workspace(
+  workspace_root: string,
+  options: { harness?: harness_target[] } = {},
+): upgrade_result {
+  const harness_targets = resolve_harness_targets(workspace_root, options.harness);
   const package_root = resolve_package_root();
   const updated_files: string[] = [];
 
@@ -730,6 +866,11 @@ export function upgrade_workspace(workspace_root: string): upgrade_result {
   write_spec_file(join(workspace_root, github_agent_rel_path), build_github_agent_md());
   updated_files.push(github_agent_rel_path);
 
+  for (const hfile of build_harness_files(harness_targets)) {
+    write_spec_file(join(workspace_root, hfile.rel_path), hfile.content);
+    updated_files.push(hfile.rel_path);
+  }
+
   return {
     workspace_root,
     updated_files,
@@ -758,7 +899,13 @@ function init_phase_counts(): Record<string, Record<handshake_status, number>> {
  */
 export function validate_workspace(
   workspace_root: string,
-  options: { strict?: boolean; coverage_gaps?: coverage_gap[]; lint?: boolean } = {},
+  options: {
+    strict?: boolean;
+    coverage_gaps?: coverage_gap[];
+    lint?: boolean;
+    junit_results?: junit_chain_result[];
+    junit_summary?: junit_summary;
+  } = {},
 ): validation_report {
   const strict = options.strict === true;
   const artifacts = parse_all_artifacts(workspace_root);
@@ -1258,11 +1405,41 @@ export function validate_workspace(
     }
   }
 
+  let junit_failure_count = 0;
+  if (options.junit_results) {
+    const junit_by_id = new Map(options.junit_results.map((r) => [r.fchain_id, r]));
+    for (const artifact of artifacts) {
+      if (artifact.parse_error || artifact.type !== 'functional_chain') continue;
+      const res = junit_by_id.get(artifact.id);
+      if (res && res.status === 'failed') {
+        junit_failure_count += 1;
+        advisories.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'junit_failed',
+          message: `JUnit evidence failed for ${artifact.id}: ${res.failed} failed, ${res.passed}/${res.total} passed`,
+        });
+      } else if (!res || res.total === 0 || res.status === 'not_run' || (res.status === 'skipped' && res.passed === 0)) {
+        junit_failure_count += 1;
+        advisories.push({
+          file: artifact.relative_path,
+          artifact_id: artifact.id,
+          code: 'junit_not_run',
+          message: `JUnit evidence missing or skipped for ${artifact.id}: 0 passing executed test cases`,
+        });
+      }
+    }
+  }
+
   const lint_warnings = options.lint === true ? lint_workspace(workspace_root, artifacts) : [];
   const coverage_gaps = options.coverage_gaps ?? [];
   const ok =
     errors.length === 0 &&
-    (!strict || (coverage_gaps.length === 0 && drift_ids.length === 0 && draft_ids.length === 0));
+    (!strict ||
+      (coverage_gaps.length === 0 &&
+        drift_ids.length === 0 &&
+        draft_ids.length === 0 &&
+        junit_failure_count === 0));
 
   return {
     ok,
@@ -1275,6 +1452,8 @@ export function validate_workspace(
     draft_ids,
     drift_ids,
     phase_counts,
+    ...(options.junit_summary ? { junit_summary: options.junit_summary } : {}),
+    ...(options.junit_results ? { junit_results: options.junit_results } : {}),
   };
 }
 

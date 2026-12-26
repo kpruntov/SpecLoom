@@ -136,4 +136,26 @@ describe('fchain_006: Onboard brownfield slice and upgrade workspace assets', ()
     const report = validate_workspace(root);
     expect(report.errors).toEqual([]);
   });
+
+  it('refreshes requested and auto-detected harness adapters without overwriting .specloom/ specs', () => {
+    const root = make_temp_dir();
+    mkdirSync(join(root, 'src/core'), { recursive: true });
+    writeFileSync(join(root, 'src/core/app.ts'), 'export const app = 1;\n', 'utf8');
+    mkdirSync(join(root, '.claude'), { recursive: true });
+
+    const onboarded = onboard_target_slice(root, ['src/core'], 'Core');
+    const oc_path = join(root, onboarded.created_files[0]);
+    const oc_before = readFileSync(oc_path, 'utf8');
+
+    writeFileSync(join(root, '.claude/commands/specloom-draft.md'), 'old_claude', 'utf8');
+    const upgraded = upgrade_workspace(root, { harness: ['cursor'] });
+
+    expect(upgraded.updated_files).toContain('.claude/commands/specloom-draft.md');
+    expect(upgraded.updated_files).toContain('.cursor/rules/specloom.mdc');
+    expect(upgraded.updated_files).toContain('.cursor/commands/specloom-impact.md');
+    expect(readFileSync(join(root, '.claude/commands/specloom-draft.md'), 'utf8')).toContain(
+      'Challenge Before Drafting',
+    );
+    expect(readFileSync(oc_path, 'utf8')).toBe(oc_before);
+  });
 });

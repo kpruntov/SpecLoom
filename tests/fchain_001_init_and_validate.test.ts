@@ -334,6 +334,8 @@ realizes:
   - lcomp_001
 code_paths:
   - src/gw.ts
+interfaces:
+  - run_demo
 ---
 
 ## Physical Boundary & Runtime
@@ -1044,5 +1046,269 @@ fchain_001:
       (a) => a.code === 'progress_missing_files',
     );
     expect(missing_advs).toHaveLength(2);
+  });
+
+  it('scaffolds optional --harness adapters idempotently and auto-detects existing IDE folders', () => {
+    const root = make_temp_dir();
+    const first = init_workspace(root, { harness: ['claude', 'cursor', 'copilot'] });
+
+    expect(first.copied_files).toContain('.claude/commands/specloom-draft.md');
+    expect(first.copied_files).toContain('.claude/commands/specloom-slice.md');
+    expect(first.copied_files).toContain('.claude/commands/specloom-impact.md');
+    expect(first.copied_files).toContain('.cursor/rules/specloom.mdc');
+    expect(first.copied_files).toContain('.cursor/commands/specloom-draft.md');
+    expect(first.copied_files).toContain('.github/prompts/specloom-draft.prompt.md');
+
+    const claude_cmd = join(root, '.claude/commands/specloom-draft.md');
+    writeFileSync(claude_cmd, 'custom_claude_cmd', 'utf8');
+    const second = init_workspace(root, { harness: ['claude', 'cursor', 'copilot'] });
+    expect(second.skipped_files).toContain('.claude/commands/specloom-draft.md');
+    expect(readFileSync(claude_cmd, 'utf8')).toBe('custom_claude_cmd');
+
+    const auto_root = make_temp_dir();
+    mkdirSync(join(auto_root, '.claude'), { recursive: true });
+    const auto_res = init_workspace(auto_root);
+    expect(auto_res.copied_files).toContain('.claude/commands/specloom-draft.md');
+    expect(existsSync(join(auto_root, '.cursor/rules/specloom.mdc'))).toBe(false);
+  });
+
+  it('enforces JUnit XML test evidence in strict mode and via specloom_check MCP tool', () => {
+    const root = make_temp_dir();
+    init_workspace(root);
+
+    writeFileSync(
+      join(root, '.specloom/01_operational_capabilities/oc_001_demo.md'),
+      `---
+id: oc_001
+type: operational_capability
+title: Demo Mission
+status: agreed
+agreed_hash: placeholder
+operational_actors:
+  - operator
+operational_activities:
+  - run_demo
+---
+
+## Mission & Context
+Context.
+
+## Operational Outcome
+Outcome.
+
+## Operational Scenarios
+1. Run demo.
+
+## Mission Acceptance Checks
+- [ ] One.
+- [ ] Two.
+- [ ] Three.
+
+## Operational Constraints & Risks
+Risks.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      join(root, '.specloom/02_system_capabilities/sc_001_demo.md'),
+      `---
+id: sc_001
+type: system_capability
+title: Demo SC
+status: draft
+agreed_hash: null
+realizes:
+  - oc_001
+system_actors:
+  - operator
+system_functions:
+  - run_demo
+---
+
+## System Purpose & Boundary
+Purpose.
+
+## External Interactions
+Interactions.
+
+## Business Rules & Constraints
+Rules.
+
+## System Acceptance Criteria
+- [ ] One.
+- [ ] Two.
+- [ ] Three.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      join(root, '.specloom/03_logical_architecture/lcomp_001_gw.md'),
+      `---
+id: lcomp_001
+type: logical_component
+title: Gateway
+status: draft
+agreed_hash: null
+component_role: interface
+realizes:
+  - sc_001
+logical_functions:
+  - run_demo
+logical_interfaces:
+  - gw_port
+---
+
+## Logical Responsibility & Boundary
+Boundary.
+
+## Allocated Logical Functions
+Functions.
+
+## Logical Exchanges & Domain Concepts
+Exchanges.
+
+## Design Rationale & Cohesion
+Cohesion.
+`,
+      'utf8',
+    );
+    writeFileSync(
+      join(root, '.specloom/04_physical_architecture/pcomp_001_gw.md'),
+      `---
+id: pcomp_001
+type: physical_component
+title: GW Module
+status: draft
+agreed_hash: null
+pcomp_type: behavioral
+component_role: interface
+realizes:
+  - lcomp_001
+code_paths:
+  - src/gw.ts
+interfaces:
+  - run_demo
+---
+
+## Physical Boundary & Runtime
+Runtime.
+
+## Concrete Interfaces & Contracts
+Contracts.
+
+## Key Technical Decisions
+Decisions.
+
+## Deployment & Code Mapping
+Mapping.
+`,
+      'utf8',
+    );
+    writeFileSync(join(root, 'demo.test.ts'), 'export const ok = true;\n', 'utf8');
+    writeFileSync(
+      join(root, '.specloom/05_functional_chains/fchain_001_demo.md'),
+      `---
+id: fchain_001
+type: functional_chain
+title: Demo Chain
+status: draft
+agreed_hash: null
+refinement_stage: physical_refined
+realizes:
+  - sc_001
+logical_components:
+  - lcomp_001
+physical_components:
+  - pcomp_001
+test_paths:
+  - demo.test.ts
+---
+
+## Flow Objective & Trigger
+Trigger.
+
+## End-to-End Sequence
+
+\`\`\`mermaid
+sequenceDiagram
+    participant operator
+    participant pcomp_001
+    operator->>pcomp_001: run_demo
+\`\`\`
+
+## Verification Criteria
+- [ ] One.
+- [ ] Two.
+- [ ] Three.
+`,
+      'utf8',
+    );
+
+    const junit_pass = join(root, 'pass.xml');
+    writeFileSync(
+      junit_pass,
+      '<testsuite name="demo.test.ts" tests="1"><testcase classname="demo.test.ts" name="works" file="demo.test.ts"/></testsuite>',
+      'utf8',
+    );
+    const junit_fail = join(root, 'fail.xml');
+    writeFileSync(
+      junit_fail,
+      '<testsuite name="demo.test.ts" tests="1" failures="1"><testcase classname="demo.test.ts" name="works" file="demo.test.ts"><failure message="boom"/></testcase></testsuite>',
+      'utf8',
+    );
+    const junit_empty = join(root, 'empty.xml');
+    writeFileSync(junit_empty, '<testsuite name="other.test.ts" tests="0"></testsuite>', 'utf8');
+
+    const default_fail = execute_mcp_tool('specloom_check', {
+      dir: root,
+      strict: false,
+      junit_path: junit_fail,
+    });
+    expect(default_fail.is_error, default_fail.text).toBe(false);
+    const parsed_default_fail = JSON.parse(default_fail.text);
+    expect(parsed_default_fail.advisories.some((a: { code: string }) => a.code === 'junit_failed')).toBe(
+      true,
+    );
+
+    const strict_fail = execute_mcp_tool('specloom_check', {
+      dir: root,
+      strict: true,
+      junit_path: junit_fail,
+    });
+    expect(strict_fail.is_error).toBe(true);
+
+    const strict_empty = execute_mcp_tool('specloom_check', {
+      dir: root,
+      strict: true,
+      junit_path: junit_empty,
+    });
+    expect(strict_empty.is_error).toBe(true);
+    expect(JSON.parse(strict_empty.text).advisories.some((a: { code: string }) => a.code === 'junit_not_run')).toBe(
+      true,
+    );
+
+    // Passing JUnit clears junit_failed / junit_not_run advisories
+    const pass_res = execute_mcp_tool('specloom_check', {
+      dir: root,
+      strict: false,
+      junit_path: junit_pass,
+    });
+    expect(pass_res.is_error, pass_res.text).toBe(false);
+    const parsed_pass = JSON.parse(pass_res.text);
+    expect(parsed_pass.junit_summary.passed_chains).toBe(1);
+    expect(
+      parsed_pass.advisories.some(
+        (a: { code: string }) => a.code === 'junit_failed' || a.code === 'junit_not_run',
+      ),
+    ).toBe(false);
+
+    // After handshaking, strict mode with passing JUnit succeeds
+    execute_mcp_tool('specloom_handshake', { dir: root, all: true });
+    const strict_pass = execute_mcp_tool('specloom_check', {
+      dir: root,
+      strict: true,
+      junit_path: junit_pass,
+    });
+    expect(strict_pass.is_error, strict_pass.text).toBe(false);
   });
 });

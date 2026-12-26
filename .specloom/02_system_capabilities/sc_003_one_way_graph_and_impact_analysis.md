@@ -3,7 +3,7 @@ id: sc_003
 type: system_capability
 title: Build Derived One-Way Graph and Compute Change Blast Radius
 status: agreed
-agreed_hash: 1d2248ba764a266fec0a020851d9abcf1188ddf2821ed6caea09e6698009eca2
+agreed_hash: 1141e7bc5a96e9dbf0096c1955afa9e9effb8fa2575dc239608ef369ded1b72e
 realizes:
   - oc_002
   - oc_006
@@ -36,7 +36,7 @@ Constructs a derived dependency graph directly from specification files and opti
 
 ## External Interactions
 - Operator, AI agent, or orchestrator queries impact for an artifact ID; the system builds or refreshes the derived one-way graph and returns all transitive upstream parents, downstream dependents, and mapped code/test paths.
-- Operator, AI agent, or CI runner queries reverse impact from explicit changed file paths (`--files`) or git diff (`--changed [base]`); the system maps changed files back to owning `pcomp_*` modules, affected `fchain_*` slices, recommended `test_paths`, upstream contracts, and unmapped files.
+- Operator, AI agent, or CI runner queries reverse impact from explicit changed file paths (`--files`) or git diff (`--changed [base]`); the system maps changed files back to owning `pcomp_*` modules, affected `fchain_*` slices, recommended `test_paths`, upstream contracts, and unmapped files. Optional `--format md` and `--junit <path>` render a PR-ready Markdown impact table for CI comments.
 - System optionally scans configured source and test files for `@spec <id>` mentions to enrich impact output beyond static path declarations.
 
 ## Business Rules & Constraints
@@ -47,6 +47,6 @@ Constructs a derived dependency graph directly from specification files and opti
 
 ## System Acceptance Criteria
 - [ ] Querying impact on any artifact ID returns transitive upstream ancestors, downstream dependents, and mapped code and test file paths.
-- [ ] Querying reverse impact via `--files` or `--changed [base]` maps changed files to owning `pcomp_*` modules, affected `fchain_*` slices, recommended `test_paths`, upstream contracts, and unmapped files.
+- [ ] Reverse impact via `--files` or `--changed [base]` maps files to owning `pcomp_*`, `fchain_*`, `test_paths`, and upstream contracts. Optional `--format md` and `--junit <path>` output a PR-ready Markdown summary.
 - [ ] Optional `@spec <id>` mentions in source or test files appear in impact results when present, while files without annotations produce zero errors.
 - [ ] Multiple concurrent impact queries run against the same workspace with lock-free reads and sub-100ms response times on typical projects.

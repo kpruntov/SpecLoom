@@ -22,6 +22,7 @@ Operational Capabilities define **why** the endeavor exists in the real world be
 - **System-Agnostic Guardrail:** Do NOT mention implementation details, APIs, databases, UI frameworks, or internal software components here.
 - **Root Node Policy:** Operational Capabilities are root nodes. No mandatory upstream or downstream traceability links are required.
 - **Open Decisions Log:** Record unresolved choices in optional `open_decisions` (`id`, `owner`, `text`). When settled, add `resolution` and optional `resolved_at` instead of deleting the entry.
+- **Challenge Before Drafting:** Do not blindly accept vague prompts. Surface 2–3 concrete edge cases, failure modes, or boundary risks before proposing a handshake, and log unresolved choices in `open_decisions`.
 
 ## 3. Execution Procedure (Propose -> Refine -> Handshake)
 1. **Inspect Existing State & Overview:** Check `.specloom/01_operational_capabilities/` for any existing `oc_*.md` files so IDs and scopes stay disjoint, and check `.specloom/overview.md`.

@@ -113,21 +113,25 @@ During implementation, pull only the relevant slice for an agent or worker (incl
 npx specloom context fchain_001 --format md
 ```
 
-Check reverse code-to-spec blast radius on your git working tree changes before merging:
+Check reverse code-to-spec blast radius on your git working tree changes before merging (add `--format md` for PR-ready Markdown comments):
 
 ```bash
-npx specloom impact --changed
+npx specloom impact --changed --format md
 ```
 
-Before CI merge or stakeholder review, run strict validation, advisory lint checks (STE prose, criteria counts, and `>8000`-token slice budget), and export your overview:
+Before CI merge or stakeholder review, run strict validation (optionally passing a standard JUnit XML report from Vitest, pytest, Go, Rust, etc. — zero Java/JVM needed), advisory lint checks, and export your overview:
 
 ```bash
-npx specloom check --strict
+npx specloom check --strict --junit .tmp/junit.xml
 npx specloom check --lint
 npx specloom export --format html
 ```
 
-`export --format html` generates a single standalone offline HTML file (`docs/specloom_overview.html`) with interactive Traceability, C4 Architecture & `Trace flow`, Delivery, Decisions, and How It Works tabs. Pass `--junit <path>` to `status` or `export` to include live JUnit XML pass/fail counts, or `--format md` for a Markdown report (`docs/specloom_report.md`).
+`export --format html` generates a single standalone offline HTML file (`docs/specloom_overview.html`) with interactive Traceability, C4 Architecture & `Trace flow`, Delivery, Decisions, and How It Works tabs. Pass `--junit <path>` to `status` or `export` to include live test pass/fail counts, or `--format md` for a Markdown report (`docs/specloom_report.md`).
+
+> **IDE slash commands:** Pass `--harness claude|cursor|copilot|all` to `init` or `upgrade` (or keep existing `.claude/` / `.cursor/` folders) to add thin `/specloom-draft`, `/specloom-slice`, and `/specloom-impact` wrappers.
+>
+> **Automated GitHub PR comments:** Copy [`.github/workflows/pr-impact.yml`](../.github/workflows/pr-impact.yml) to post one updated PR comment showing reverse impact (`specloom impact --changed "origin/$BASE_REF" --format md --junit .tmp/junit.xml`) and enforce `specloom check --strict --junit .tmp/junit.xml` on every pull request.
 
 ---
 

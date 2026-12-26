@@ -3,7 +3,7 @@ id: fchain_001
 type: functional_chain
 title: Initialize Workspace and Validate Specification Integrity
 status: agreed
-agreed_hash: 84732b2a21b034b5d041658bf8c022e3c4edfe11ee9685bbcd3d16d74c41e02d
+agreed_hash: bee3519649aa66fb4892bf5ee704881600ccfc30a41779944848b6dd6cb3dbaf
 refinement_stage: physical_refined
 realizes:
   - sc_001
@@ -59,8 +59,8 @@ sequenceDiagram
 ```
 
 ## Verification Criteria
-- [ ] Calling `init_workspace` creates five `.specloom/` phase folders, `.specloom/overview.md`, `schemas/`, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` idempotently without overwriting specs.
+- [ ] Calling `init_workspace` creates core workspace files, `.github/agents/specloom.agent.md`, and optional `--harness` adapter files (`claude`, `cursor`, `copilot`) idempotently without overwriting specs.
 - [ ] Calling `validate_workspace` rejects malformed YAML frontmatter, duplicate IDs, broken references, invalid `.specloom/progress.yaml` (`invalid_progress_file`, `broken_progress_reference`), and illegal BCE edges across all `sequenceDiagram` blocks using effective `pcomp` roles.
-- [ ] Advisory coverage gaps appear as warnings in default mode and fail under `--strict`, while dual-level refinement, sequence message-name, `exchanges_with`, and `progress_missing_files` advisories remain non-blocking.
+- [ ] Coverage gaps and `junit_results` failures or `0`-case chains emit advisories in default mode and fail under `--strict`. Architectural and `progress_missing_files` advisories remain non-blocking.
 - [ ] Passing `--lint` runs `lint_workspace` to report checklist counts outside 3–5, sentences above 25 words, and `.specloom/terms.yaml` term violations as non-blocking advisories.
 - [ ] Both `cli_check` and `specloom_check` return identical structured validation results.

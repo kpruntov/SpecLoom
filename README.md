@@ -14,8 +14,8 @@ It pairs Git-native Markdown + YAML specifications, deterministic SHA-256 human 
 * **One-Way Soft Traceability:** Child artifacts reference parents via `realizes`; parent files never need reverse-link edits.
 * **Human Handshakes & Delta Drift:** Lock agreed baselines with canonical SHA-256 hashes and detect post-agreement edits automatically.
 * **Embedded Verification:** Map `functional_chain` slices directly to your native test runner (`test_paths`) and roll up readiness to operational acceptance checks.
-* **Zero Native Dependencies:** Pure Node.js ESM (`>=20`) with no SQLite binaries, no lock files, and safe concurrent reads for parallel agents.
-* **Portable Agent Steering:** Bounded `AGENTS.md` workflow guidance, `.agents/skills/specloom_*/SKILL.md` phase/orchestrator skills, and `.github/agents/specloom.agent.md` work across AI harnesses without proprietary prompt lock-in.
+* **Zero Native Dependencies:** Pure Node.js ESM (`>=20`) with no SQLite binaries, no JVM/Java needed for JUnit XML, no lock files, and safe concurrent reads for parallel agents.
+* **Portable Agent Steering:** Bounded `AGENTS.md` workflow guidance, `.agents/skills/specloom_*/SKILL.md` phase/orchestrator skills, `.github/agents/specloom.agent.md`, and optional `--harness claude|cursor|copilot|all` slash commands work across AI harnesses without lock-in.
 
 ---
 
@@ -121,15 +121,15 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 
 | CLI Command (`specloom` / `loom`) | MCP Tool (`specloom-mcp`) | Purpose |
 | :--- | :--- | :--- |
-| `init` | `specloom_init` | Scaffold `.specloom/`, `overview.md`, `schemas/`, `AGENTS.md`, `.agents/skills/`, and `.github/agents/specloom.agent.md` idempotently |
-| `status [--decisions] [--progress] [--junit <path>]` | `specloom_status` | Show handshake counts, drift, stale children, open/resolved decisions, parallel-ready waves, JUnit results, and readiness |
-| `check [--strict] [--lint]` | `specloom_check` | Validate schemas, one-way refs, dual-level sequences, STE/glossary lint, and `>8000`-token slice budget advisories |
+| `init [--harness <targets>]` | `specloom_init` | Scaffold `.specloom/`, `overview.md`, `schemas/`, `AGENTS.md`, `.agents/skills/`, `.github/agents/specloom.agent.md`, and optional slash-command adapters |
+| `status [--decisions] [--progress] [--junit <path>]` | `specloom_status` | Show handshake counts, drift, stale children, open/resolved decisions, parallel-ready waves, JUnit XML results (Vitest, pytest, Go, Rust), and readiness |
+| `check [--strict] [--lint] [--junit <path>]` | `specloom_check` | Validate schemas, refs, sequences, STE/budget lint, and optional JUnit XML gate (`--strict` fails on failed or `0`-case chains) |
 | `context <id> [--format json\|md] [--slice <fchain_id>]` | `specloom_context` | Assemble a minimal, read-only `context_pack` with `~N tokens` size estimate |
-| `impact [id] [--files <paths...>] [--changed [base]]` | `specloom_impact` | Compute forward blast radius or reverse code-to-spec impact from changed files / git diffs |
+| `impact [id] [--files <paths...>] [--changed [base]] [--format text\|md] [--junit <path>]` | `specloom_impact` | Compute forward blast radius or reverse code-to-spec impact (with PR-ready `--format md` output) |
 | `handshake [--id \| --phase \| --all] [--dry-run] [--yes]` | `specloom_handshake` | Lock agreed artifacts with canonical SHA-256 hashes |
 | `export [--format md\|html\|json\|all] [--out <path>] [--json-out <path>] [--split-vendor] [--junit <path>]` | `specloom_export` | Export Markdown report, standalone offline HTML overview, or resolved graph JSON |
 | `onboard <paths...> --name <slug>` | `specloom_onboard` | Seed an incremental slice with manifest-detected `runtime_stack` and inferred `component_role` |
-| `upgrade` | `specloom_upgrade` | Refresh `schemas/`, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` |
+| `upgrade [--harness <targets>]` | `specloom_upgrade` | Refresh `schemas/`, `.agents/skills/`, `AGENTS.md`, `.github/agents/specloom.agent.md`, and harness adapters without touching `.specloom/` |
 
 ---
 

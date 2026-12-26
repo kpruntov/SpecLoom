@@ -64,7 +64,7 @@ Every `functional_chain` includes a Mermaid `sequenceDiagram` verified automatic
 
 Instead of a separate manual verification phase:
 1. Developers and AI agents track coarse delivery state directly in optional `.specloom/progress.yaml`: `pcomp_*` (`not_started | in_progress | implemented`) and `fchain_*` (`not_started | in_progress | verified`), plus an optional note.
-2. Developers and AI agents write and run native automated tests mapped via `fchain.test_paths`. Pass JUnit XML test output via `specloom status --junit <path>` or `specloom export --junit <path>` to match live pass/fail counts to chains with zero extra dependencies.
+2. Developers and AI agents write and run native automated tests mapped via `fchain.test_paths`. Pass standard JUnit XML test output (from Vitest, pytest, Go, Rust, etc. — zero Java/JVM required) via `specloom status --junit <path>`, `specloom export --junit <path>`, or `specloom check --strict --junit <path>` to enforce passing executed test cases in CI.
 3. `specloom status` and `specloom export` roll up chain test readiness under each parent `sc_*` and `oc_*`. Human owners review rolled-up chain readiness alongside each `oc_*`'s `## Mission Acceptance Checks` to validate that the software fulfills its real-world mission.
 4. `specloom export --format html` generates a single standalone offline HTML overview with interactive **Traceability**, **Architecture C4** (with hover tooltips, deep-dive panel, pan/zoom, and `Trace flow` chain walkthrough), **Delivery**, **Decisions** (open and resolved log), and **How It Works** tabs.
 
@@ -72,9 +72,9 @@ Instead of a separate manual verification phase:
 
 ## 5. Native Agent Discovery, Portable Skills & Parallel Orchestration
 
-`specloom init` scaffolds (and `specloom upgrade` refreshes) three native discovery surfaces:
+`specloom init` scaffolds (and `specloom upgrade` refreshes) native discovery surfaces:
 * **`AGENTS.md`** — Bounded always-on workflow block read by VS Code / GitHub Copilot, Cursor, Codex, Antigravity, and other compatible agents.
-* **`.agents/skills/specloom_*/SKILL.md`** — Six portable phase and orchestration skills loaded on demand:
+* **`.agents/skills/specloom_*/SKILL.md`** — Six portable phase and orchestration skills loaded on demand (including the **Challenge Before Drafting** rule requiring agents to surface edge cases and log `open_decisions` before handshaking):
   * `.agents/skills/specloom_operational_capabilities/SKILL.md`
   * `.agents/skills/specloom_system_capabilities/SKILL.md`
   * `.agents/skills/specloom_logical_architecture/SKILL.md`
@@ -82,10 +82,22 @@ Instead of a separate manual verification phase:
   * `.agents/skills/specloom_functional_chains/SKILL.md`
   * `.agents/skills/specloom_orchestrator/SKILL.md`
 * **`.github/agents/specloom.agent.md`** — Thin VS Code / GitHub Copilot custom agent definition pointing Copilot to `AGENTS.md` and the six skills.
+* **Optional `--harness claude|cursor|copilot|all` wrappers** (auto-detected if `.claude/`, `.cursor/`, or `.github/prompts/` exists) — Thin `/specloom-draft`, `/specloom-slice`, and `/specloom-impact` slash commands plus `.cursor/rules/specloom.mdc`.
 
 ### Orchestration Mode
 Because `pcomp_*` components enforce **acyclic `depends_on`** and **strictly disjoint `code_paths`**, an orchestrator can safely parallelize implementation:
 1. Run `specloom status --progress` to inspect topological `pcomp.depends_on` waves and copy-ready commands under **"Ready to Build in Parallel"**.
 2. Generate a minimal, read-only `context_pack` per worker (`specloom context <id> --format md` or `--format json`). Watch reported `~N tokens` and keep slices under the recommended `8000`-token budget (`specloom check --lint` flags `context_budget_exceeded`).
 3. Dispatch each worker in an isolated workspace or git worktree (zero lock files or database contention).
-4. Before merging, run `specloom impact --changed` to check affected specs, run mapped native tests (`fchain.test_paths`), optionally pass `--junit <path>` to `specloom status`, run `specloom check`, and update `.specloom/progress.yaml`.
+4. Before merging, run `specloom impact --changed --format md` to check affected specs, run mapped native tests (`fchain.test_paths`), run `specloom check --strict --junit <path>` in CI, and update `.specloom/progress.yaml`.
+
+---
+
+## 6. How SpecLoom Compares
+
+| Tool | Strength | Trade-off | Best Fit |
+| :--- | :--- | :--- | :--- |
+| **SpecLoom** | Deterministic graph, BCE checks, SHA-256 handshakes, C4 + `Trace flow`, `~80%` smaller slices, PR impact comments, JUnit XML gate | Higher upfront review cost than loose templates | Multi-session or parallel-agent repos needing locked boundaries |
+| **GitHub Spec Kit** | Fast greenfield slash commands across many coding agents | Prompt-only specs drift without graph or path enforcement | Lightweight feature prompts on smaller greenfield projects |
+| **OpenSpec** | Clean per-change delta folders for existing codebases | No built-in C4 views, BCE checks, or disjoint path guard | Teams wanting simple brownfield change deltas only |
+| **BMAD Method** | Rich multi-persona agile planning (PM, Architect, QA) | Heavy prompt ceremony and token cost per feature | Builders wanting full simulated agile roles upfront |
