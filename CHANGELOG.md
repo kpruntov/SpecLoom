@@ -4,6 +4,17 @@ All notable changes to SpecLoom are documented in this file.
 
 ---
 
+## v6.5.0
+
+* **Multi-Harness Agent Adapters (`--harness` + auto-detect):** `init` / `upgrade --harness claude|cursor|copilot|all` (and auto-detected `.claude/`, `.cursor/`, `.github/prompts/` directories) scaffold and refresh thin `/specloom-draft`, `/specloom-slice`, and `/specloom-impact` slash-command wrappers plus `.cursor/rules/specloom.mdc`.
+* **CI JUnit XML Evidence Gate (`check --strict --junit <path>`):** `check` and `specloom_check` ingest standard JUnit XML (Vitest, pytest, Go, Rust, etc. — zero Java/JVM required), emitting `junit_failed` or `junit_not_run` advisories by default and failing `--strict` when any chain fails or runs `0` cases.
+* **PR-Ready Reverse Impact Markdown & GitHub Workflow:** `impact --format md` (and `specloom_impact`) with optional `--junit <path>` emits a `<!-- specloom-pr-impact -->` Markdown summary table; added dogfooded `.github/workflows/pr-impact.yml`.
+* **"Challenge Before Drafting" in Phase Skills:** Phase 1–4 bundled skills require surfacing 2–3 concrete edge cases or boundary risks and recording unresolved choices in `open_decisions` before proposing a handshake.
+* **HTML Overview UX, Live GitHub Pages & Runnable Examples:** Added a dismissible `Quick start:` bar and collapsed-by-default delivery waves in `assets/specviz/template.html`, launched the GitHub Pages site (`site/index.html` with comparison table and inline SVG C4 preview), and added two runnable zero-DB TypeScript examples (`examples/agent-firewall/`, `examples/webhook-dlq/`) verified in CI and published live.
+* **Non-Breaking Upgrade from v6.4.x:** Run `specloom upgrade` (optionally with `--harness claude|cursor|copilot|all`) to refresh schemas, skills, `AGENTS.md`, and IDE adapters without touching `.specloom/`.
+
+---
+
 ## v6.4.0
 
 * **Standalone Single-File HTML Overview & `--split-vendor`:** `specloom export --format html` now defaults to a single self-contained offline HTML file lazily loading inline MIT-licensed `marked` and `mermaid`; pass `--split-vendor` to opt out to a sibling `vendor/` folder.

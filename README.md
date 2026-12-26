@@ -133,13 +133,14 @@ npx @modelcontextprotocol/inspector npx -y -p specloom specloom-mcp --dir /absol
 
 ---
 
-## What's New in v6.4.x
+## What's New in v6.5.x
 
-* **Standalone HTML, External Systems & C4 `Trace flow`:** `specloom export --format html` now defaults to a single self-contained offline HTML file (`--split-vendor` opts out to sibling `vendor/` assets). Optional `external_systems` on `sc_*` render separately on the right side of C4 diagrams, and the new `Trace flow` overlay walks functional chains step by step.
-* **Reverse Code-to-Spec Impact & JUnit XML Ingestion:** Trace git diffs or file lists back to affected specs with `specloom impact --changed [base]` / `--files <paths...>` (and `specloom_impact`), and roll up zero-dependency JUnit XML pass/fail results via `--junit <path>` on `status` and `export`.
-* **Multi-Team & Agent Delivery:** `status --progress` and the HTML Delivery tab add a **"Ready to Build in Parallel"** strip with copy-ready `specloom context <id> --format md` commands; `open_decisions` supports `resolution` / `resolved_at` as a lightweight resolved-decision log; `onboard` detects `runtime_stack` from manifests and infers `component_role`; and `context` / `check --lint` guard slice token budgets (`~N tokens`, `>8000` advisory).
-* **Updated Skills, Docs & Copilot Agent:** All 6 bundled skills, `AGENTS.md`, and `docs/*` are synced to v6.4, and `init` / `upgrade` now scaffold `.github/agents/specloom.agent.md` for VS Code / GitHub Copilot.
-* **Non-Breaking Upgrade from v6.3.x:** Run `specloom upgrade` in existing workspaces to refresh schemas, `.agents/skills/`, `AGENTS.md`, and `.github/agents/specloom.agent.md` without touching `.specloom/` specs.
+* **Multi-Harness Agent Adapters:** `init` / `upgrade --harness claude|cursor|copilot|all` (and auto-detected `.claude/`, `.cursor/`, `.github/prompts/`) add thin `/specloom-draft`, `/specloom-slice`, and `/specloom-impact` slash-command wrappers plus `.cursor/rules/specloom.mdc`.
+* **CI JUnit XML Evidence Gate:** `specloom check --strict --junit <path>` (standard JUnit XML from Vitest, pytest, Go, Rust, etc. — zero Java/JVM required) fails on failed or `0`-case functional chains.
+* **PR-Ready Impact Markdown & Workflow:** `specloom impact --changed --format md --junit <path>` emits a `<!-- specloom-pr-impact -->` table for single-comment PR updates (see `.github/workflows/pr-impact.yml`).
+* **"Challenge Before Drafting" Skills:** Phase 1–4 skills now require surfacing 2–3 edge cases or boundary risks and logging unresolved choices in `open_decisions` before handshaking.
+* **HTML UX, Pages & Runnable Examples:** Added a dismissible `Quick start:` bar and collapsed-by-default delivery waves in HTML exports, launched the live GitHub Pages site with comparison table and SVG preview, and added runnable `examples/agent-firewall/` and `examples/webhook-dlq/` demos verified in CI.
+* **Non-Breaking Upgrade from v6.4.x:** Run `specloom upgrade` (optionally with `--harness`) to refresh schemas, skills, `AGENTS.md`, and IDE adapters without touching `.specloom/`.
 
 *(See [CHANGELOG.md](CHANGELOG.md) for previous releases, v5 → v6 changes, and migration guides. Backwards-compatible `loom` and `loom-server` binary aliases remain available.)*
 
